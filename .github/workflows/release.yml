@@ -1,0 +1,56 @@
+name: Collector release
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python3 -m pip install pytest==8.4.2 && python3 -m pytest -q
+  package:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, packages: write, attestations: write, id-token: write}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: |
+          set -eu
+          git merge-base --is-ancestor HEAD origin/main
+          python3 -c 'import os,tomllib; assert os.environ["GITHUB_REF_NAME"]=="v"+tomllib.load(open("pyproject.toml","rb"))["project"]["version"]'
+          python3 -m pip wheel --no-deps . -w dist
+          python3 -m pip install --no-index --no-deps dist/*.whl
+          bifurcate-collector --help
+          (cd dist && sha256sum -- *.whl > SHA256SUMS)
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with: {subject-path: 'dist/*.whl'}
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        id: image
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ghcr.io/biziops/bifurcate:${{ github.ref_name }}
+          provenance: mode=max
+          sbom: true
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-name: ghcr.io/biziops/bifurcate
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          echo "ghcr.io/biziops/bifurcate@$DIGEST" > dist/image.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*
