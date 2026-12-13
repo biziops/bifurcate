@@ -2,7 +2,7 @@
 
 This chart runs one Linux amd64 collector with a durable SQLite outbox.
 Use a cluster with a policy-enforcing CNI, a default StorageClass or existing RWO PVC,
-and permission to pull the image. For private registry access provide
+and access to Docker Hub. Release charts embed the verified wheel module. For the private GHCR image set bundledCollector=false and provide
 `imagePullSecrets[0].name` in the release namespace.
 
 ```sh
@@ -12,7 +12,7 @@ helm upgrade --install bifurcate bifurcate/bifurcate \
   --namespace metering --create-namespace --wait
 ```
 
-For a reproducible install pin the chart version with `--version` and set
+For a reproducible install pin the chart version with `--version` and, for private images, set
 `--set-string image.digest=sha256:...` using the digest in the matching
 release's `image.txt`. The digest overrides the image tag.
 
@@ -30,7 +30,7 @@ names. For example, a local-only configuration could use:
 ```
 
 Without a sink, collected events remain queued. Monitor storage usage.
-When enabling a delivery sink, configure its HTTPS URL and set
+When enabling a delivery sink, configure its HTTPS URL and, for private images, set
 `existingSinkSecret` to the name of a Secret with key `token`.
 Use a credential scoped to the intended destinations. Increment `configRevision`
 when changing mounted configuration to trigger a restart.

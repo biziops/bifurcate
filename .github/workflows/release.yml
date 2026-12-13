@@ -55,6 +55,7 @@ jobs:
           echo "ghcr.io/biziops/bifurcate@$DIGEST" > dist/image.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*
   pypi:
+    if: vars.PYPI_ENABLED == 'true'
     needs: package
     runs-on: ubuntu-24.04
     environment: pypi
@@ -98,11 +99,15 @@ jobs:
           digest=$(cut -d@ -f2 dist/image.txt)
           [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
           sed -i "s/  digest: \"\"/  digest: $digest/" charts/bifurcate/values.yaml
+          unzip -p dist/*.whl bifurcate_collector.py > charts/bifurcate/collector.py
+          cmp bifurcate_collector.py charts/bifurcate/collector.py
           helm lint --strict charts/bifurcate
           helm package charts/bifurcate --version "$V" --app-version "$V" --destination docs/charts
           helm repo index docs/charts --url https://bifurc.org/charts
           helm template meter "docs/charts/bifurcate-$V.tgz" > /tmp/rendered
-          grep -F "@$digest" /tmp/rendered
+          grep -F 'docker.io/library/python' /tmp/rendered
+          helm template meter "docs/charts/bifurcate-$V.tgz" --set bundledCollector=false > /tmp/private
+          grep -F "@$digest" /tmp/private
       - name: Update Homebrew and publish indexes
         env:
           GH_TOKEN: ${{ github.token }}
