@@ -9,10 +9,15 @@
 <div class="actions"><a class="btn" href="#install">安装采集器 ↓</a><a href="https://biziops.github.io/identity-gitops/api/">浏览接口 ↗</a></div></div>
 <figure><figcaption><span>PROMETHEUS</span><span>01 / 03</span></figcaption><svg viewBox="0 0 400 226" aria-hidden="true"><defs><pattern id="d" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#598075"/></pattern></defs><rect width="400" height="226" fill="url(#d)"/><g fill="none" stroke="#ceff79" stroke-width="4"><path d="M8 113H190C265 113 248 36 316 36H390"/><path stroke="#90d5f9" d="M190 113C265 113 248 190 316 190H390"/></g><g fill="#ceff79"><circle cx="12" cy="113" r="8"/><circle cx="388" cy="36" r="8"/><circle cx="388" cy="190" r="8" fill="#90d5f9"/><rect x="142" y="81" width="64" height="64" rx="13"/></g><path d="M158 99h32m-32 14h32m-32 14h32" stroke="#103e35" stroke-width="5"/><g fill="#fff" font-family="monospace"><text x="300" y="22">USAGE</text><text x="300" y="177">QUOTAS</text><text x="141" y="166">OUTBOX</text></g></svg><figcaption>SQLite → API<span>数据流</span></figcaption></figure></section>
 <section class="cards"><article><small>01</small><h2>采集</h2><p>读取 Prometheus 指标，独立记录实际资源用量，定价由计费系统处理。</p></article><article><small>02</small><h2>持久化</h2><p>待发送事件写入本地 SQLite 队列。同一事件 ID 携带不同内容时报告冲突。</p></article><article><small>03</small><h2>交付</h2><p>用量与配额观测分别投递。接收端负责 Credits 记账与结算。</p></article></section>
-<section id="install"><a href="#channels">Homebrew · APT · Helm · PyPI · OpenTelemetry ↓</a><h2>验签与安装</h2><p>请在空目录操作，需 Python 3.11+、GitHub CLI 和 uv。</p><pre><code>gh release download v0.4.4 -R biziops/bifurcate -p '*.whl'
-gh attestation verify bifurcate_collector-0.4.4-py3-none-any.whl -R biziops/bifurcate
-uv tool install ./bifurcate_collector-0.4.4-py3-none-any.whl
-bifurcate-collector --help</code></pre><p>采集前请提供私有配置与持久化队列，并限制指标端口的访问范围。</p><a href="https://github.com/biziops/bifurcate/releases/tag/v0.4.4">v0.4.4 · Python wheel / Linux amd64 OCI ↗</a></section><section id="channels">
+<section id="install"><a href="#channels">Homebrew · APT · Helm · PyPI · OpenTelemetry ↓</a><h2>校验与安装</h2><p>请在空目录操作，需 Python 3.11+、curl 和 pip。</p><pre><code>set -e
+base=https://github.com/biziops/bifurcate/releases/download/v0.4.4
+file=bifurcate_collector-0.4.4-py3-none-any.whl
+curl -fsSL "$base/$file" -o "$file"
+curl -fsSL "$base/SHA256SUMS" -o SHA256SUMS
+grep -F "$file" SHA256SUMS | shasum -a 256 -c -
+python3 -m venv .venv
+.venv/bin/python -m pip install --no-index --no-cache-dir "$file"
+.venv/bin/bifurcate-collector --help</code></pre><p>采集前请提供私有配置与持久化队列，并限制指标端口的访问范围。</p><a href="https://github.com/biziops/bifurcate/releases/tag/v0.4.4">v0.4.4 · Python wheel / Linux amd64 OCI ↗</a></section><section id="channels">
 <h2>按平台安装</h2>
 <h3>Homebrew · macOS / Linux</h3><pre><code>brew tap biziops/bifurcate https://github.com/biziops/bifurcate.git
 brew install biziops/bifurcate/bifurcate-collector

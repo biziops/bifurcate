@@ -4,8 +4,10 @@ channel=$1
 v=$2
 old=$3
 [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $old =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+project=$PWD
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+original_kubeconfig=${KUBECONFIG:-$HOME/.kube/config}
 export HOME="$tmp" DOCKER_CONFIG="$tmp/docker" GIT_TERMINAL_PROMPT=0
 cd "$tmp"
 get(){ curl -qfsSL --retry 3 --max-time 90 "$1" -o "$2"; }
@@ -45,16 +47,22 @@ case "$channel" in
     helm repo update bifurcate
     for version in "$old" "$v"; do
       helm pull bifurcate/bifurcate --version "$version"
-      helm template meter "bifurcate-$version.tgz" > rendered
+      helm template meter "./bifurcate-$version.tgz" > rendered
       image=$(awk '$1=="image:" {gsub(/"/,"",$2);print $2;exit}' rendered)
       docker pull "$image"
     done
-    go install sigs.k8s.io/kind@v0.27.0
-    "$(go env GOPATH)/bin/kind" create cluster --wait 2m
-    helm upgrade --install meter "bifurcate-$old.tgz" --wait --timeout 3m
-    helm upgrade meter "bifurcate-$v.tgz" --wait --timeout 3m
+    export KUBECONFIG="$original_kubeconfig"
+    helm upgrade --install meter "./bifurcate-$old.tgz" --wait --timeout 3m
+    helm upgrade meter "./bifurcate-$v.tgz" --wait --timeout 3m
     helm rollback meter 1 --wait --timeout 3m
     helm history meter
+    uid=$(kubectl get pod -l app.kubernetes.io/instance=meter -o jsonpath='{.items[0].metadata.uid}')
+    test -n "$uid"
+    cp "$project/bifurcate_collector.py" "$project/charts/bifurcate/collector.py"
+    if helm upgrade meter "$project/charts/bifurcate" --set pythonImage=registry.invalid/test:missing --wait --timeout 150s; then exit 1; fi
+    kubectl get job meter-download
+    test "$(kubectl get pod -l app.kubernetes.io/instance=meter -o jsonpath='{.items[0].metadata.uid}')" = "$uid"
+    kubectl rollout status deploy/meter --timeout=30s
     ;;
   image)
     get "$release/v$v/image.txt" image
