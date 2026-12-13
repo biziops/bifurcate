@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import pytest
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,7 +52,7 @@ def test_disabled_legacy_sink_cannot_starve_physical_observations(tmp_path,monke
     def send(request,**kwargs):
         seen.append(request.full_url);return Response()
     monkeypatch.setattr(metering.urllib.request,'urlopen',send)
-    metering.deliver({'usageSink':{'enabled':False},'resourceQuotaSink':{'enabled':True,'url':'https://example.invalid/observations'}},box)
+    metering.deliver({'resourceQuotaSink':{'enabled':True,'url':'https://example.invalid/observations'}},box)
     assert seen==['https://example.invalid/observations']*299
     assert box.pending(kind='resource-quota-observation')==[]
     assert len(box.pending(limit=1000,kind='usage'))==150
@@ -106,7 +107,8 @@ def test_health_scrape_does_not_disclose_usage(monkeypatch):
                 payload = response.read().decode()
                 assert "private-fixture" not in payload
                 assert [line for line in payload.splitlines() if not line.startswith("#")] == [
-                    "bifurcate_collector_ready 0", "bifurcate_outbox_pending_events 5.0"]
+                    "bifurcate_collector_ready 0", "bifurcate_outbox_pending_events 5.0",
+                    "bifurcate_occupancy_pending_events 0", "bifurcate_resource_quota_pending_events 0"]
             for path in ["/metrics", "/api/v1/browser/query?metric=cpu"]:
                 with pytest.raises(urllib.error.HTTPError) as exc:
                     urllib.request.urlopen(base + path, timeout=5)
@@ -117,3 +119,105 @@ def test_health_scrape_does_not_disclose_usage(monkeypatch):
         finally:
             server.shutdown()
             thread.join(timeout=5)
+
+
+def observation(n, **overrides):
+    event = metering.usage_event("customer", f"r-{n}", "compute", "occupancy.tenant-claim-cpu-request",
+                                 n, "core-second", 1700000000, 1700000060, {"durationSeconds": 60})
+    return {**event, **overrides}
+
+
+@pytest.fixture
+def sink(tmp_path, monkeypatch):
+    token = tmp_path / "token"
+    token.write_text("fixture")
+    monkeypatch.setattr(metering, "USAGE_TOKEN_PATH", token)
+    return {"enabled": True, "url": "https://example.invalid/occupancy-observations",
+            "allowedTenants": ["customer"], "batchSize": 100, "maxBatchesPerCycle": 1}
+
+
+class Ack:
+    def __init__(self, ids, status=201):
+        self.status = status
+        self.ids = ids
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self, limit):
+        return json.dumps({"accepted": self.ids}).encode()[:limit]
+
+
+def test_restart_does_not_overlap_or_extrapolate_downtime(tmp_path):
+    box = metering.Outbox(tmp_path / "events")
+    assert box.restart_start(1700000060, 60) == 1700000000
+    box.put(observation(1))
+    box.delivered(observation(1)["eventId"])
+    box.put({"eventId": "quota", "kind": "resource-quota-observation"})
+    restarted = metering.Outbox(box.path)
+    assert restarted.restart_start(1700000065, 60) == 1700000060
+    assert restarted.restart_start(1700000200, 60) == 1700000140
+
+
+def test_occupancy_allowlist_and_disabled_producer(tmp_path, monkeypatch, sink):
+    box = metering.Outbox(tmp_path / "events")
+    monkeypatch.setattr(metering, "prometheus_query", lambda *args: [
+        {"metric": {"t": "customer", "r": "r1"}, "value": [0, "0"]},
+        {"metric": {"t": "other", "r": "r1"}, "value": [0, "1"]}])
+    config = {"prometheus": {"baseURL": "unused", "timeoutSeconds": 1},
+              "tenantLabels": {"tenant": "t", "resource": "r"},
+              "meters": {"occupancy": [
+                  {"query": "fixture", "name": name.removeprefix("occupancy."),
+                   "domain": "compute", "unit": unit}
+                  for name, unit in {**metering.OCCUPANCY_UNITS, "occupancy.unsupported": "core-second"}.items()]}}
+    for inactive in [{}, {**sink, "enabled": False}, {**sink, "allowedTenants": []}]:
+        metering.collect_once({**config, "occupancySink": inactive}, box, 1700000000, 1700000060)
+        assert not box.pending()
+    metering.collect_once({**config, "occupancySink": sink}, box, 1700000000, 1700000060)
+    assert len(box.pending()) == 6
+    assert all(event["quantity"] == 0 and event["tenantRef"] == "customer" for _, event in box.pending())
+
+
+@pytest.mark.parametrize("receipt,status", [
+    ([], 201), ([0], 201), ([0, 0], 201), ([0, 2], 201), ([0, 1, 1], 201), ([0, 1], 200)])
+def test_occupancy_requires_exact_receipt(tmp_path, monkeypatch, sink, receipt, status):
+    box = metering.Outbox(tmp_path / "events")
+    ids = [observation(i)["eventId"] for i in range(3)]
+    for i in (0, 1):
+        box.put(observation(i))
+    monkeypatch.setattr(metering.urllib.request, "urlopen", lambda *a, **k: Ack([ids[i] for i in receipt], status))
+    metering.deliver({"occupancySink": sink}, box)
+    assert {key for key, _ in box.pending()} == set(ids[:2])
+
+
+def test_occupancy_drains_original_eligible_rows_only(tmp_path, monkeypatch, sink):
+    box = metering.Outbox(tmp_path / "events")
+    excluded = [observation(201, tenantRef="other"), observation(202, pricingApplied=True),
+                observation(203, accountingPosted=True), observation(204, meter="unknown"),
+                observation(205, cost=1), observation(206, unit="bytes")]
+    for event in excluded + [observation(i) for i in range(101)]:
+        box.put(event)
+    box.put({"eventId": "quota", "kind": "resource-quota-observation", "body": {}})
+    pending = [e for _, e in box.pending(200, "usage") if e not in excluded]
+    seen = []
+    def send(request, **kwargs):
+        if request.full_url.endswith("/quotas"):
+            raise TimeoutError
+        assert request.get_header("Authorization") == "Bearer fixture"
+        events = json.loads(request.data)["events"]
+        seen.append(events)
+        return Ack([e["eventId"] for e in reversed(events)])
+    monkeypatch.setattr(metering.urllib.request, "urlopen", send)
+    config = {"occupancySink": {**sink, "batchSize": 500},
+              "resourceQuotaSink": {"enabled": True, "url": "https://example.invalid/quotas"}}
+    metering.deliver(config, box)
+    assert seen == [pending[:100]]
+    metering.deliver(config, metering.Outbox(box.path))
+    assert seen == [pending[:100], pending[100:]]
+    assert {key for key, _ in box.pending(kind="usage")} == {e["eventId"] for e in excluded}
+    metering.scan_outbox(box)
+    assert "bifurcate_occupancy_pending_events 6.0" in metering.render_health_metrics().decode()
+    assert "bifurcate_resource_quota_pending_events 1.0" in metering.render_health_metrics().decode()

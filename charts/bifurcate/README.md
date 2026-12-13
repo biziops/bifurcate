@@ -29,11 +29,33 @@ names. For example, a local-only configuration could use:
 }
 ```
 
-Without a sink, collected events remain queued. Monitor storage usage.
-When enabling a delivery sink, configure its HTTPS URL and, for private images, set
+A disabled sink creates no new pending entries for that channel. Existing
+pending events stay in the outbox. For delivery, configure an HTTPS URL and set
 `existingSinkSecret` to the name of a Secret with key `token`.
 Use a credential scoped to the intended destinations. Increment `configRevision`
 when changing mounted configuration to trigger a restart.
+To send raw occupancy facts, set the following key in the private configuration.
+Replace the destination and tenant with the authorized values.
+
+```json
+{
+  "occupancySink": {
+    "enabled": true,
+    "url": "https://billing.example.org/v1/internal/bifurcate/occupancy-observations",
+    "allowedTenants": ["example"],
+    "batchSize": 100,
+    "maxBatchesPerCycle": 100
+  }
+}
+```
+
+Only unpriced, unposted CPU and memory observations for explicitly allowed tenants
+are eligible. Namespace requests, claim requests and workload usage are separate
+views and must never be summed as independent charges. The endpoint must return
+HTTP 201 with an `accepted` array containing exactly the submitted event IDs.
+On an uncertain result the same IDs are retried. No automatic pricing or settlement
+is requested. ResourceQuota snapshots continue through their own channel.
+
 The PVC is retained when uninstalling. Reuse it via `persistence.existingClaim`.
 Only one process may own the outbox at a time.
 
