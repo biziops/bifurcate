@@ -1,0 +1,15 @@
+Date: Sun, 13 Dec 2026 12:05:26 +0000
+Label: Bifurcate
+Origin: biziops
+MD5Sum:
+ 0b6de075b232553b4f45f87868a91981              526 Packages
+ 09996518fe2d5638065a83cc80735ebe              389 Packages.gz
+SHA1:
+ 8df41a555390f76f42c655e3019cea8505edb64f              526 Packages
+ 20577545ff5780220c171fc1b713d0bc15a802c3              389 Packages.gz
+SHA256:
+ 11b887aba0649b977a714f9f548f639e8d230de81ca2b937818a5a1df9879612              526 Packages
+ ad3949b908804798d70d8d44ed4d168fbe8e03817d654f2c5b0b9d28a4db9f4f              389 Packages.gz
+SHA512:
+ ec690ba7e06147bf15dac1eee1c4deeebe96a5c696a95e9ac2b1c659a3cf4c25f933780fec693897233ce4882b5a89b38be56e050ae3914e11eeb23de3777892              526 Packages
+ a8f22109f74c57352a529ae2b1aa7d1c28e40063cc4276de2ea75aa6ed64909f19547529acfb66e441b1fe7343905da8e333d14648f402d4666bace60eea9059              389 Packages.gz

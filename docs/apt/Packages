@@ -1,0 +1,16 @@
+Package: bifurcate-collector
+Version: 0.4.2
+Architecture: all
+Maintainer: biziops <biziops@users.noreply.github.com>
+Depends: python3 (>= 3.11)
+Filename: pool/bifurcate-collector_0.4.2_all.deb
+Size: 8686
+MD5sum: 10398e26701af69d36113ab26a1b0d25
+SHA1: d588d291281022316a46b52afb9e13064c37f239
+SHA256: 46c077e12f5915e4e7d2b47f4ac41575d5f416b42ca79559e08139fa7b79a2d8
+Section: net
+Priority: optional
+Homepage: https://bifurc.org/
+Description: Bifurcate usage collector
+ Collect Prometheus usage with a persistent SQLite outbox.
+
