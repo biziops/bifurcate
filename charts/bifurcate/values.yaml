@@ -1,0 +1,22 @@
+image:
+  repository: ghcr.io/biziops/bifurcate
+  # By default use v<appVersion>. An immutable digest takes priority.
+  tag: ""
+  digest: ""
+imagePullSecrets: []
+# If unset, install in idle mode. Only aggregate health is available.
+existingConfigSecret: ""
+existingSinkSecret: ""
+# Bump to roll out changes to a mounted config.
+configRevision: ""
+persistence:
+  existingClaim: ""
+  storageClass: ""
+  size: 2Gi
+scrape:
+  namespace: monitoring
+  podLabels:
+    bifurcate-scraper: "true"
+resources:
+  requests: {cpu: 25m, memory: 64Mi}
+  limits: {memory: 256Mi}

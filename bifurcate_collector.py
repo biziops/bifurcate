@@ -476,16 +476,33 @@ def publish_metrics(config: dict[str, Any]) -> None:
             raise RuntimeError("VictoriaMetrics import failed")
 
 
+def render_health_metrics() -> bytes:
+    """Export only fixed, unlabeled gauges. The detailed registry contains tenant data."""
+    with LOCK:
+        pending = METRICS.get(("birfucate_outbox_pending_events", ()), 0)
+    return (
+        "# HELP bifurcate_collector_ready Whether the collector is ready.\n"
+        "# TYPE bifurcate_collector_ready gauge\n"
+        f"bifurcate_collector_ready {int(READY)}\n"
+        "# HELP bifurcate_outbox_pending_events Pending events at the last outbox scan.\n"
+        "# TYPE bifurcate_outbox_pending_events gauge\n"
+        f"bifurcate_outbox_pending_events {pending}\n"
+    ).encode()
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
-        if parsed.path == "/metrics":
+        health_only = os.getenv("BIFURCATE_HEALTH_ONLY", "0") == "1"
+        if parsed.path == "/metrics/health":
+            body, status, content_type = render_health_metrics(), 200, "text/plain; version=0.0.4"
+        elif parsed.path == "/metrics" and not health_only:
             body, status, content_type = render_metrics(), 200, "text/plain; version=0.0.4"
         elif parsed.path == "/healthz":
             body, status, content_type = b'{"status":"ok"}', 200, "application/json"
         elif parsed.path == "/readyz":
             body, status, content_type = (b'{"status":"ready"}', 200, "application/json") if READY else (b'{"status":"not-ready"}', 503, "application/json")
-        elif parsed.path == "/api/v1/browser/query":
+        elif parsed.path == "/api/v1/browser/query" and not health_only:
             params = urllib.parse.parse_qs(parsed.query)
             metric = (params.get("metric") or [""])[0]
             try:
