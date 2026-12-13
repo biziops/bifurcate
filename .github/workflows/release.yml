@@ -114,3 +114,7 @@ jobs:
         run: |
           python3 packaging/publish.py
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+  verify-delivery:
+    needs: distribute
+    uses: ./.github/workflows/customer-download.yml
+    permissions: {contents: read}

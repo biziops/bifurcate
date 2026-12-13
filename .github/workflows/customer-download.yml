@@ -1,0 +1,29 @@
+name: Customer install and recovery
+on:
+  pull_request:
+    paths: ['packaging/customer.sh', '.github/workflows/customer-download.yml']
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 4 * * *'
+permissions: {contents: read}
+jobs:
+  customer:
+    runs-on: ${{ matrix.channel == 'brew' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [source, wheel, apt, helm, image, brew]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc
+        if: matrix.channel == 'helm'
+      - name: Install from public links on a fresh machine
+        env:
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          current=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+          previous=$(awk -v v="$current" '$1=="version:" && $2!=v {print $2;exit}' docs/charts/index.yaml)
+          bash packaging/customer.sh "$CHANNEL" "$current" "$previous"
