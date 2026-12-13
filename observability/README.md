@@ -15,6 +15,8 @@ tools run the scraper inside the cluster and export over an authenticated connec
 | --- | --- |
 | `bifurcate_collector_ready` | 1 while the collection loop reports ready, 0 while unavailable |
 | `bifurcate_outbox_pending_events` | Pending events at the latest local queue scan |
+| `bifurcate_occupancy_pending_events` | Pending usage rows, including historical rows awaiting review |
+| `bifurcate_resource_quota_pending_events` | Pending physical resource quota observations |
 
 Monitor scrape failure separately with `up{job="bifurcate"} == 0`.
 Readiness in idle mode confirms a working loop and outbox only.

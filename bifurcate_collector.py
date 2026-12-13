@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+from http.client import HTTPException
 from decimal import Decimal, InvalidOperation, localcontext
 from datetime import datetime, timezone
 import json
@@ -120,6 +121,28 @@ def event_id(parts: list[Any]) -> str:
     return "ue_" + hashlib.sha256(raw).hexdigest()[:32]
 
 
+OCCUPANCY_UNITS = {
+    f"occupancy.tenant-{scope}-{resource}-{stat}": unit
+    for scope, stat in (("namespace", "request"), ("claim", "request"), ("workload", "used"))
+    for resource, unit in (("cpu", "core-second"), ("memory", "GiB-second"))
+}
+
+
+def occupancy_allowed(event: dict[str, Any], sink: dict[str, Any]) -> bool:
+    allowed = sink.get("allowedTenants")
+    quantity = event.get("quantity")
+    return (
+        sink.get("enabled") is True and bool(sink.get("url"))
+        and isinstance(allowed, list) and event.get("tenantRef") in allowed
+        and event.get("serviceClass") == "compute.workload.v1"
+        and event.get("meter") in OCCUPANCY_UNITS
+        and event.get("unit") == OCCUPANCY_UNITS[event["meter"]]
+        and type(quantity) in (int, float) and math.isfinite(quantity) and quantity >= 0
+        and event.get("pricingApplied") is False and event.get("accountingPosted") is False
+        and not any(key in event for key in ("cost", "currency", "costAllocated"))
+    )
+
+
 class Outbox:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -148,6 +171,45 @@ class Outbox:
         with self.connect() as db:
             rows = db.execute("SELECT event_id,event_json FROM events WHERE delivered_at IS NULL AND (? IS NULL OR kind=?) ORDER BY created_at,event_id LIMIT ?", (kind,kind,limit)).fetchall()
         return [(row[0], json.loads(row[1])) for row in rows]
+
+    def restart_start(self, now: int, interval: int) -> int:
+        # Both pending and acknowledged records establish a watermark. A long
+        # outage is not evidence of continuous consumption.
+        with self.connect() as db:
+            latest, = db.execute(
+                "SELECT max(json_extract(event_json,'$.periodEnd')) FROM events "
+                "WHERE kind='usage' AND json_extract(event_json,'$.meter') LIKE 'occupancy.%'"
+            ).fetchone()
+        if latest is None:
+            return now - interval
+        previous = int(datetime.fromisoformat(latest.replace("Z", "+00:00")).timestamp())
+        return max(previous, now - interval)
+
+    def occupancy_rows(self, sink: dict[str, Any], limit: int) -> list[dict[str, Any]]:
+        # Previously queued records keep their original IDs. Never acknowledge a
+        # different tenant's events, or let them hide eligible rows behind them.
+        batch = []
+        with self.connect() as db:
+            for key, raw in db.execute(
+                "SELECT event_id,event_json FROM events WHERE delivered_at IS NULL "
+                "AND kind='usage' ORDER BY created_at,event_id"
+            ):
+                event = json.loads(raw)
+                if key == event.get("eventId") and occupancy_allowed(event, sink):
+                    batch.append(event)
+                    if len(batch) == limit:
+                        break
+        return batch
+
+    def acknowledge_occupancy(self, ids: list[str]) -> None:
+        with self.connect() as db:
+            changed = db.execute(
+                "UPDATE events SET delivered_at=? WHERE delivered_at IS NULL AND kind='usage' "
+                f"AND event_id IN ({','.join('?' for _ in ids)})",
+                (int(time.time()), *ids),
+            ).rowcount
+            if changed != len(ids):
+                raise RuntimeError("occupancy batch changed before acknowledgement")
 
     def delivered(self, event_id_value: str) -> None:
         with self.connect() as db:
@@ -308,11 +370,17 @@ def collect_resource_quotas(config: dict[str, Any], outbox: Outbox) -> None:
 
 
 def collect_once(config: dict[str, Any], outbox: Outbox, start: int, end: int) -> None:
-    collect_resource_quotas(config, outbox)
+    try:
+        collect_resource_quotas(config, outbox)
+    finally:
+        collect_meters(config, outbox, start, end)
+
+
+def collect_meters(config: dict[str, Any], outbox: Outbox, start: int, end: int) -> None:
     interval = max(1, end - start)
-    allowed_tenants = set((config.get("usageSink") or {}).get("allowedTenants") or [])
+    sink = config.get("occupancySink") or {}
     def queue(event: dict[str, Any]) -> None:
-        if not allowed_tenants or event["tenantRef"] in allowed_tenants:
+        if occupancy_allowed(event, sink):
             outbox.put(event)
     prom = config["prometheus"]
     query_base_url = prom.get("queryBaseURL") or prom["baseURL"]
@@ -417,41 +485,55 @@ def deliver_resource_observations(config: dict[str, Any], outbox: Outbox, header
             return
 
 
+def deliver_occupancy(sink: dict[str, Any], outbox: Outbox, headers: dict[str, str]) -> None:
+    size = max(1, min(100, int(sink.get("batchSize", 100))))
+    batches = max(1, min(100, int(sink.get("maxBatchesPerCycle", 100))))
+    events = outbox.occupancy_rows(sink, size * batches)
+    for start in range(0, len(events), size):
+        batch = events[start:start + size]
+        ids = [event["eventId"] for event in batch]
+        request = urllib.request.Request(
+            sink["url"], data=json.dumps({"events": batch}, allow_nan=False).encode(),
+            headers=headers, method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=int(sink.get("timeoutSeconds", 10))) as response:
+            if response.status != 201:
+                raise ValueError("unexpected occupancy status")
+            receipt = json.loads(response.read(65537))
+        # Retry the same IDs on partial, duplicate, malformed or foreign receipts.
+        accepted = receipt.get("accepted") if isinstance(receipt, dict) else None
+        if (not isinstance(accepted, list) or not all(isinstance(key, str) for key in accepted)
+                or len(accepted) != len(ids) or set(accepted) != set(ids)):
+            raise ValueError("incomplete occupancy acknowledgement")
+        outbox.acknowledge_occupancy(ids)
+        set_metric("birfucate_dependency_up", {"dependency": "occupancy-sink"}, 1)
+
+
 def deliver(config: dict[str, Any], outbox: Outbox) -> None:
-    sink = config.get("usageSink") or {}
+    sink = config.get("occupancySink") or {}
     if not sink.get("enabled") and not (config.get("resourceQuotaSink") or {}).get("enabled"):
         return
-    headers = {"Content-Type": "application/json"}
     token = USAGE_TOKEN_PATH.read_text().strip()
     if not token:
         raise RuntimeError("usage service account token is empty")
-    headers["Authorization"] = "Bearer " + token
-    deliver_resource_observations(config,outbox,headers)
-    if not sink.get("enabled"):
-        return
-    for key, event in outbox.pending(kind="usage"):
-        if event.get("pricingApplied"):
-            raise RuntimeError("priced events cannot be delivered to the raw usage ledger")
-        headers["Idempotency-Key"] = key
-        request = urllib.request.Request(sink["url"], data=json.dumps(event).encode(), headers=headers, method="POST")
+    headers = {"Content-Type": "application/json", "Authorization": "Bearer " + token}
+    try:
+        deliver_resource_observations(config, outbox, headers)
+    except (OSError, HTTPException, ValueError, KeyError):
+        set_metric("birfucate_dependency_up", {"dependency": "resource-quota-sink"}, 0)
+    if sink.get("enabled"):
         try:
-            with urllib.request.urlopen(request, timeout=int(sink.get("timeoutSeconds", 10))) as response:
-                if not 200 <= response.status < 300:
-                    break
-            billing = config.get("billingSink") or {}
-            if billing.get("enabled"):
-                mapping = next((item for item in billing.get("mappings", [])
-                    if item["serviceClass"] == event["serviceClass"] and item["meter"] == event["meter"]), None)
-                if mapping is None:
-                    raise RuntimeError("Catalog billing mapping missing for UsageEvent")
-                rated = {"event": event, "service_ref": mapping["serviceRef"], "meter_code": mapping["meterCode"]}
-                billing_request = urllib.request.Request(billing["url"], data=json.dumps(rated).encode(), headers=headers, method="POST")
-                with urllib.request.urlopen(billing_request, timeout=int(billing.get("timeoutSeconds", 10))) as response:
-                    if not 200 <= response.status < 300:
-                        break
-            outbox.delivered(key)
-        except urllib.error.URLError:
-            break
+            deliver_occupancy(sink, outbox, headers)
+        except (OSError, HTTPException, ValueError, KeyError):
+            set_metric("birfucate_dependency_up", {"dependency": "occupancy-sink"}, 0)
+
+
+def scan_outbox(outbox: Outbox) -> None:
+    with outbox.connect() as db:
+        counts = dict(db.execute("SELECT kind,count(*) FROM events WHERE delivered_at IS NULL GROUP BY kind"))
+    set_metric("birfucate_outbox_pending_events", {}, sum(counts.values()))
+    set_metric("bifurcate_occupancy_pending_events", {}, counts.get("usage", 0))
+    set_metric("bifurcate_resource_quota_pending_events", {}, counts.get("resource-quota-observation", 0))
 
 
 def render_metrics(timestamp_ms: int | None = None) -> bytes:
@@ -480,6 +562,8 @@ def render_health_metrics() -> bytes:
     """Export only fixed, unlabeled gauges. The detailed registry contains tenant data."""
     with LOCK:
         pending = METRICS.get(("birfucate_outbox_pending_events", ()), 0)
+        usage = METRICS.get(("bifurcate_occupancy_pending_events", ()), 0)
+        quotas = METRICS.get(("bifurcate_resource_quota_pending_events", ()), 0)
     return (
         "# HELP bifurcate_collector_ready Whether the collector is ready.\n"
         "# TYPE bifurcate_collector_ready gauge\n"
@@ -487,6 +571,10 @@ def render_health_metrics() -> bytes:
         "# HELP bifurcate_outbox_pending_events Pending events at the last outbox scan.\n"
         "# TYPE bifurcate_outbox_pending_events gauge\n"
         f"bifurcate_outbox_pending_events {pending}\n"
+        "# TYPE bifurcate_occupancy_pending_events gauge\n"
+        f"bifurcate_occupancy_pending_events {usage}\n"
+        "# TYPE bifurcate_resource_quota_pending_events gauge\n"
+        f"bifurcate_resource_quota_pending_events {quotas}\n"
     ).encode()
 
 
@@ -525,23 +613,26 @@ class Handler(BaseHTTPRequestHandler):
 def loop(config: dict[str, Any], outbox: Outbox) -> None:
     global READY, LAST_SUCCESS
     interval = max(10, int(config.get("collectionIntervalSeconds", 60)))
-    end = int(time.time())
+    start = outbox.restart_start(int(time.time()), interval)
     while True:
-        start, end = end, int(time.time())
+        end = int(time.time())
         if end <= start:
-            start = end - interval
+            time.sleep(interval)
+            continue
         try:
-            collect_once(config, outbox, start, end)
-            with outbox.connect() as db:
-                pending = db.execute("SELECT count(*) FROM events WHERE delivered_at IS NULL").fetchone()[0]
-            set_metric("birfucate_outbox_pending_events", {}, pending)
-            READY, LAST_SUCCESS = True, time.time()
+            try:
+                collect_once(config, outbox, start, end)
+                READY, LAST_SUCCESS = True, time.time()
+            finally:
+                # Pending events must still drain when a fresh scrape fails.
+                deliver(config, outbox)
+                scan_outbox(outbox)
             publish_metrics(config)
-            deliver(config, outbox)
             outbox.prune(int(config.get("outbox", {}).get("retentionDays", 30)))
         except Exception as exc:
             READY = False
             print(json.dumps({"level": "error", "event": "collection_failed", "error": str(exc)}), flush=True)
+        start = end
         time.sleep(interval)
 
 
