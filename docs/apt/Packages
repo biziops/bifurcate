@@ -1,13 +1,13 @@
 Package: bifurcate-collector
-Version: 0.4.3
+Version: 0.4.4
 Architecture: all
 Maintainer: biziops <biziops@users.noreply.github.com>
 Depends: python3 (>= 3.11)
-Filename: pool/bifurcate-collector_0.4.3_all.deb
-Size: 8690
-MD5sum: f538a2840f07faa7cb5e998986f24042
-SHA1: 2cd2b5f896120dfd3f0758be37c608ce37ef4294
-SHA256: ac7843131daadca8340e8593a6c7f0d6c7e9dd6c95063d6ea8e628a80869df56
+Filename: pool/bifurcate-collector_0.4.4_all.deb
+Size: 9786
+MD5sum: 24ea5cc90268fd03544807290c0580f7
+SHA1: 03423ad22c7cb77b82f87b162e59e8b3e1f82638
+SHA256: 9d5024de0e218a656eb053f952647e6593b1acf05dabbf7039999df94f429a06
 Section: net
 Priority: optional
 Homepage: https://bifurc.org/
