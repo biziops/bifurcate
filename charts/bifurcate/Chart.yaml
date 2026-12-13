@@ -2,8 +2,8 @@ apiVersion: v2
 name: bifurcate
 description: Prometheus usage collector with a durable SQLite outbox and private health metrics
 type: application
-version: 0.4.2
-appVersion: "0.4.2"
+version: 0.4.3
+appVersion: "0.4.3"
 home: https://bifurc.org/
 sources:
   - https://github.com/biziops/bifurcate

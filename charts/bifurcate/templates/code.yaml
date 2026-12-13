@@ -1,0 +1,8 @@
+{{- if .Values.bundledCollector }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-code
+binaryData:
+  collector.py: {{ required "Use a released chart or extract the verified wheel into collector.py first" (.Files.Get "collector.py") | b64enc | quote }}
+{{- end }}
