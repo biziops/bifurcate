@@ -1,0 +1,48 @@
+name: Published Helm installation
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        required: true
+  workflow_run:
+    workflows: [Collector release]
+    types: [completed]
+permissions: {contents: read}
+jobs:
+  install:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc
+      - name: Install the public chart on an empty cluster
+        env:
+          VERSION: ${{ inputs.version || github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          v=${VERSION#v}
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          for _ in {1..12}; do
+            if helm pull --repo https://bifurc.org/charts bifurcate --version "$v"; then break; fi
+            sleep 10
+          done
+          helm install bifurcate "./bifurcate-$v.tgz" --namespace metering --create-namespace --wait --timeout 3m
+          kubectl -n metering exec -i deploy/bifurcate -- python3 - <<'PY'
+          from urllib.request import urlopen
+          from urllib.error import HTTPError
+          def fetch(path):
+              return urlopen("http://localhost:9791" + path, timeout=5).read().decode()
+          metrics = fetch("/metrics/health")
+          assert "bifurcate_collector_ready 1" in metrics and "{" not in metrics
+          print(metrics)
+          for path in ("/metrics", "/api/v1/browser/query"):
+              try:
+                  fetch(path)
+              except HTTPError as e:
+                  assert e.code == 404
+              else:
+                  raise SystemExit("unexpected detail access")
+          PY
+      - if: failure()
+        run: kubectl -n metering get pod,pvc,events
