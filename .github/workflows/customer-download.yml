@@ -2,6 +2,7 @@ name: Customer install and recovery
 on:
   pull_request:
     paths: ['packaging/customer.sh', '.github/workflows/customer-download.yml']
+  workflow_call:
   workflow_dispatch:
   schedule:
     - cron: '37 4 * * *'
@@ -17,6 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {persist-credentials: false}
+      - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc
+        if: matrix.channel == 'helm'
       - name: Install from public links on a fresh machine
         env:
           CHANNEL: ${{ matrix.channel }}
