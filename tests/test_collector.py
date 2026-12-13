@@ -83,3 +83,37 @@ def test_main_collection_cycle_queues_physical_facts_with_node_allocation_enable
     samples[0]['metric']['cluster']='foreign'
     with pytest.raises(ValueError,match='cluster mismatch'):
         metering.collect_once(config,box,1700000060,1700000120)
+
+
+def test_health_scrape_does_not_disclose_usage(monkeypatch):
+    import threading
+    import urllib.error
+    import urllib.request
+
+    monkeypatch.setattr(metering, "READY", False)
+    monkeypatch.setattr(metering, "METRICS", {})
+    metering.set_metric("birfucate_usage_total", {"tenant": "private-fixture"}, 999)
+    metering.set_metric("birfucate_outbox_pending_events", {"tenant": "private-fixture"}, 31)
+    metering.set_metric("birfucate_outbox_pending_events", {}, 5)
+    with metering.ThreadingHTTPServer(("127.0.0.1", 0), metering.Handler) as server:
+        base = f"http://127.0.0.1:{server.server_port}"
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            monkeypatch.setenv("BIFURCATE_HEALTH_ONLY", "1")
+            with urllib.request.urlopen(base + "/metrics/health", timeout=5) as response:
+                assert response.headers.get_content_type() == "text/plain"
+                payload = response.read().decode()
+                assert "private-fixture" not in payload
+                assert [line for line in payload.splitlines() if not line.startswith("#")] == [
+                    "bifurcate_collector_ready 0", "bifurcate_outbox_pending_events 5.0"]
+            for path in ["/metrics", "/api/v1/browser/query?metric=cpu"]:
+                with pytest.raises(urllib.error.HTTPError) as exc:
+                    urllib.request.urlopen(base + path, timeout=5)
+                assert exc.value.code == 404
+            monkeypatch.setenv("BIFURCATE_HEALTH_ONLY", "0")
+            with urllib.request.urlopen(base + "/metrics", timeout=5) as response:
+                assert b"private-fixture" in response.read()
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)

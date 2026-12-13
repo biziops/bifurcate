@@ -54,3 +54,58 @@ jobs:
         run: |
           echo "ghcr.io/biziops/bifurcate@$DIGEST" > dist/image.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*
+  pypi:
+    needs: package
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions: {contents: read, id-token: write}
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" -p '*.whl' -D dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+  distribute:
+    needs: package
+    runs-on: ubuntu-24.04
+    environment: apt
+    concurrency: distribution-indexes
+    permissions: {contents: write, attestations: read, pages: write, actions: read}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {ref: main, fetch-depth: 0, persist-credentials: false}
+      - name: Verify released wheel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code "$GITHUB_SHA" HEAD -- charts packaging pyproject.toml
+          gh release download "$GITHUB_REF_NAME" -D dist
+          gh attestation verify dist/*.whl -R "$GITHUB_REPOSITORY" --source-ref "$GITHUB_REF" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          echo "V=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          sudo apt-get update -qq
+          sudo apt-get install -y apt-utils dpkg-dev gnupg
+      - name: Sign repository
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          bash packaging/apt/build.sh "$V" dist/*.whl docs/apt
+          cmp packaging/apt/fingerprint.txt docs/apt/fingerprint.txt
+      - run: bash packaging/apt/test.sh "$V" docs/apt
+      - name: Package pinned Helm chart
+        run: |
+          set -euo pipefail
+          mkdir -p docs/charts
+          digest=$(cut -d@ -f2 dist/image.txt)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          sed -i "s/  digest: \"\"/  digest: $digest/" charts/bifurcate/values.yaml
+          helm lint --strict charts/bifurcate
+          helm package charts/bifurcate --version "$V" --app-version "$V" --destination docs/charts
+          helm repo index docs/charts --url https://bifurc.org/charts
+          helm template meter "docs/charts/bifurcate-$V.tgz" > /tmp/rendered
+          grep -F "@$digest" /tmp/rendered
+      - name: Update Homebrew and publish indexes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 packaging/publish.py
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

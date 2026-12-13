@@ -1,0 +1,19 @@
+# OpenTelemetry Collector Contrib. Replace debug with your trusted metrics exporter.
+receivers:
+  prometheus/bifurcate:
+    config:
+      scrape_configs:
+        - job_name: bifurcate
+          metrics_path: /metrics/health
+          scrape_interval: 30s
+          scrape_timeout: 5s
+          static_configs:
+            - targets: ['bifurcate.metering.svc:9791']
+exporters:
+  debug:
+    verbosity: basic
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus/bifurcate]
+      exporters: [debug]

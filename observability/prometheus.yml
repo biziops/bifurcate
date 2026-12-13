@@ -1,0 +1,8 @@
+# Prometheus or vmagent -promscrape.config. Configure remote storage separately.
+scrape_configs:
+  - job_name: bifurcate
+    metrics_path: /metrics/health
+    scrape_interval: 30s
+    scrape_timeout: 5s
+    static_configs:
+      - targets: ['bifurcate.metering.svc:9791']

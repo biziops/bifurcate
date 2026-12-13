@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "bifurcate.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "bifurcate.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "bifurcate.labels" . | nindent 8 }}
+      annotations:
+        bifurc.org/config-revision: {{ .Values.configRevision | quote }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: collector
+          image: {{ include "bifurcate.image" . | quote }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: BIFURCATE_HEALTH_ONLY, value: "1"}
+            - {name: BIRFUCATE_CONFIG, value: /config/config.json}
+            - {name: BIRFUCATE_OUTBOX, value: /state/outbox.db}
+            - {name: BIRFUCATE_USAGE_TOKEN_PATH, value: /sink/token}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - {name: metrics, containerPort: 9791}
+          readinessProbe:
+            httpGet: {port: metrics, path: /readyz}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {port: metrics, path: /healthz}
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: state, mountPath: /state}
+            - {name: config, mountPath: /config, readOnly: true}
+            {{- if .Values.existingSinkSecret }}
+            - {name: sink, mountPath: /sink, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default .Release.Name | quote }}
+        - name: config
+          {{- if .Values.existingConfigSecret }}
+          secret:
+            secretName: {{ .Values.existingConfigSecret | quote }}
+            items: [{key: config.json, path: config.json}]
+          {{- else }}
+          configMap:
+            name: {{ .Release.Name }}
+          {{- end }}
+        {{- if .Values.existingSinkSecret }}
+        - name: sink
+          secret:
+            secretName: {{ .Values.existingSinkSecret | quote }}
+            items: [{key: token, path: token}]
+        {{- end }}

@@ -1,0 +1,9 @@
+{{- if not .Values.existingConfigSecret }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+data:
+  config.json: |
+    {"prometheus":{"baseURL":"http://localhost:9090","timeoutSeconds":5},"tenantLabels":{"tenant":"tenant","resource":"resource"},"meters":{}}
+{{- end }}

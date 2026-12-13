@@ -1,0 +1,6 @@
+Collector health metrics: http://{{ .Release.Name }}.{{ .Release.Namespace }}.svc:9791/metrics/health
+Scrape only inside the private network, from namespace {{ .Values.scrape.namespace }} with the configured pod labels.
+{{- if not .Values.existingConfigSecret }}
+Idle mode. Supply existingConfigSecret with key config.json to configure metering.
+{{- end }}
+The outbox PVC is retained on uninstall.
