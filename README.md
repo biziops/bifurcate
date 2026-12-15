@@ -12,3 +12,6 @@ Prometheus usage collector with an SQLite outbox. Bifurcate builds a Python whee
 Provide a private JSON configuration and writable persistent outbox. Restrict the metrics listener on port 9791 to trusted monitoring clients. Billing and identity run separately.
 
 Origin: [biziops/identity-gitops](https://github.com/biziops/identity-gitops/tree/9011e58/tools/metering).
+
+[Provider authorization and measurement](formal/README.md) covers the optional
+Python interface for services using existing Bifurcate subscriptions.
