@@ -25,6 +25,10 @@ for provider, name in schemas.items():
         for r in rules
         if r["provider"] == provider and not r["decisions"][0]
     ]
+    if provider == "harbor":
+        # OCI distribution actions are not Harbor management operationIds.
+        for action in ("oci.pull", "oci.push"):
+            mapped.remove(action)
     invalid = [op for op in mapped if ids.count(op) != 1]
     if not mapped or invalid:
         raise SystemExit(f"{provider}: missing or ambiguous operations {invalid}")
