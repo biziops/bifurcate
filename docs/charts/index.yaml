@@ -2,8 +2,22 @@ apiVersion: v1
 entries:
   bifurcate:
   - apiVersion: v2
+    appVersion: 0.5.0
+    created: "2026-12-15T18:53:47.034976464Z"
+    description: Prometheus usage collector with a durable SQLite outbox and private
+      health metrics
+    digest: a99a7dbfdc4b7c593a5c51be75c2e36d29921c7d8a6d0b9e8f7c503bed2338ff
+    home: https://bifurc.org/
+    name: bifurcate
+    sources:
+    - https://github.com/biziops/bifurcate
+    type: application
+    urls:
+    - https://bifurc.org/charts/bifurcate-0.5.0.tgz
+    version: 0.5.0
+  - apiVersion: v2
     appVersion: 0.4.4
-    created: "2026-12-13T12:26:44.872540327Z"
+    created: "2026-12-15T18:53:47.034435969Z"
     description: Prometheus usage collector with a durable SQLite outbox and private
       health metrics
     digest: 218ac53b458d8a1282efcd13dfee8bbdf7765707c4777af51583ccaf01539840
@@ -17,7 +31,7 @@ entries:
     version: 0.4.4
   - apiVersion: v2
     appVersion: 0.4.3
-    created: "2026-12-13T12:26:44.871968287Z"
+    created: "2026-12-15T18:53:47.027946056Z"
     description: Prometheus usage collector with a durable SQLite outbox and private
       health metrics
     digest: 89132a6115ec4c3a91ae2a4a87dc40a6496695ec073f143071fff31f530bfd3f
@@ -31,7 +45,7 @@ entries:
     version: 0.4.3
   - apiVersion: v2
     appVersion: 0.4.2
-    created: "2026-12-13T12:26:44.871246123Z"
+    created: "2026-12-15T18:53:47.027510815Z"
     description: Prometheus usage collector with a durable SQLite outbox and private
       health metrics
     digest: 04d2654027320dcdd43f77711179d8175af48e2f061e1b92ce3a1b5ba5862c00
@@ -43,4 +57,4 @@ entries:
     urls:
     - https://bifurc.org/charts/bifurcate-0.4.2.tgz
     version: 0.4.2
-generated: "2026-12-13T12:26:44.870935095Z"
+generated: "2026-12-15T18:53:47.027171405Z"
