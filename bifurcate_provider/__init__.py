@@ -54,6 +54,12 @@ def authorize(
     effect: str = "",
 ) -> None:
     """Check one resolved operation; never retry a native refusal as a virtual grant."""
+    if operation in ("oci.pull", "oci.push"):
+        raise PermissionError("use harbor.authorize_repository for OCI actions")
+    _authorize(scope, grant, operation, now=now, native=native, protected=protected, effect=effect)
+
+
+def _authorize(scope, grant, operation, *, now, native, protected, effect=""):
     rule = _RULES.get((scope.provider, operation))
     if (
         not rule

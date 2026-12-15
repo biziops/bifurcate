@@ -23,6 +23,7 @@ def classify (provider : String) (plane : Plane) (ops : List String)
 
 -- Capabilities and keys in Ceph CRDs must never be editable as ordinary profiles.
 def rules : List Rule :=
+  classify "harbor" .resource ["oci.pull", "oci.push"] ++
   classify "harbor" .resource ["getArtifact", "listAccessories", "deleteArtifact"] ++
   classify "harbor" .account ["getUser", "updateUserProfile", "getProjectMember", "GetRobotByID"] ++
   classify "harbor" .authorization ["createProjectMember", "updateProjectMember", "deleteProjectMember"] ++
@@ -50,6 +51,16 @@ theorem noFallbackOnDenial (p : Plane) (s : Source) (g : Bool) :
 
 theorem missingGrant (p : Plane) (s : Source) (n : Option Bool) :
     allowed p s false n = false := by cases s <;> simp [allowed]
+
+-- A project robot is only an upper bound. The repository decision must
+-- come from the same execution identity and exact repository.
+def repositoryAllowed (ready bound grant robot : Bool) (repository : Option Bool) :=
+  allowed .resource .native (ready && bound && grant && robot) repository
+
+theorem repositoryRequiresBoth (r b g a : Bool) (n : Option Bool) :
+    repositoryAllowed r b g a n = true ↔
+      r = true ∧ b = true ∧ g = true ∧ a = true ∧ n = some true := by
+  simp [repositoryAllowed, allowed, and_assoc]
 
 def exportRule (r : Rule) : Json :=
   let plane := match r.plane with
