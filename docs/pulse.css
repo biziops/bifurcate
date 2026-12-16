@@ -1,0 +1,16 @@
+aside.pulse{width:min(1120px,92%);margin:32px auto 64px;display:grid;grid-template-columns:1fr 1fr;border-block:1px solid color-mix(in srgb,currentColor 22%,transparent);font:14px/1.5 system-ui;text-align:left}
+.pulse>div{padding:30px 4%;min-width:0}
+.pulse small{color:var(--accent);font:600 12px ui-monospace,monospace;letter-spacing:.09em}
+.pulse h2{font:600 clamp(18px,2vw,26px)/1.3 system-ui;letter-spacing:-.035em;margin:10px 0;overflow-wrap:anywhere}
+.pulse a{color:inherit;text-decoration:none}
+.pulse a:hover{text-decoration:underline;text-underline-offset:4px}
+.pulse .repo-links{display:flex;flex-wrap:wrap;gap:14px 28px;grid-column:1/-1;padding:18px 2%;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.pulse .bars,.pulse .trace{display:flex;gap:4px;height:46px;align-items:end;margin:16px 0}
+.pulse i{display:block;background:var(--accent);flex:1 1 0;border-radius:3px;transform-origin:bottom}
+.pulse .trace i{height:16px;background:#27b689;transform-origin:left}
+.pulse .trace i:nth-child(2){background:#e99545}
+.pulse .trace i:last-child{background:#939ba9}
+@media(prefers-reduced-motion:no-preference){.pulse i{animation:growBars .8s ease-out}.pulse .trace i{animation:growTrace 1s ease-out}}
+@keyframes growBars{from{transform:scaleY(0)}}
+@keyframes growTrace{from{transform:scaleX(0)}}
+@media(max-width:760px){aside.pulse{grid-template-columns:1fr}.pulse>div{padding:20px 0}}
