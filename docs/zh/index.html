@@ -13,8 +13,8 @@
 <aside class="pulse" data-repo="biziops/bifurcate" aria-label="开源项目">
  <div><small>01 / GITHUB</small><h2><a href="https://github.com/biziops/bifurcate">biziops/bifurcate</a></h2>
  <div class="bars" aria-hidden="true"></div><a class="activity" href="https://github.com/biziops/bifurcate/commits">提交历史 ↗</a></div>
- <div><small>02 / RE8CH CLOUD</small><h2>工作负载健康度</h2>
- <div class="trace" aria-hidden="true"></div><a class="reading" href="https://flux-status.re8ch.com/">查看观测 ↗</a></div>
+ <div><small>02 / RE8CH CLOUD</small><h2>网络延迟 P50 · 24 小时</h2>
+ <div class="trace" role="img" aria-label="浅色短线表示无采样"></div><a class="reading" href="https://cluster.re8ch.com/zh-CN/#network">查看观测 ↗</a></div>
  <div class="repo-links"><a href="https://github.com/biziops/bifurcate/pulse">动态 ↗</a><a href="https://github.com/biziops/bifurcate/issues">议题 ↗</a><a href="https://github.com/biziops/bifurcate/pulls">合并请求 ↗</a><a href="https://github.com/biziops/bifurcate/projects">项目 ↗</a><a href="https://github.com/biziops/bifurcate/milestones">里程碑 ↗</a></div>
 </aside>
 <section class="cards"><article><small>01</small><h2>采集</h2><p>读取 Prometheus 指标，独立记录实际资源用量，定价由计费系统处理。</p></article><article><small>02</small><h2>持久化</h2><p>待发送事件写入本地 SQLite 队列。同一事件 ID 携带不同内容时报告冲突。</p></article><article><small>03</small><h2>交付</h2><p>用量与配额观测分别投递。接收端负责 Credits 记账与结算。</p></article></section>

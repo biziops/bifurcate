@@ -44,40 +44,49 @@
       return bar;
     }));
   }
-  function draw(values,label,href) {
-    const link = get('.reading');
-    const archived = new URL(href).hostname === 'advfab.org';
-    get('.trace').previousElementSibling.textContent = archived
-      ? (zh?'历史回放 · AdvFab 路径':'Replay · AdvFab paths')
-      : (zh?'工作负载健康度':'Workload health');
-    link.href=href;
-    link.textContent=label+' ↗';
-    get('.trace').replaceChildren(...values.map(n=>{
-      const bar=document.createElement('i');
-      bar.style.flexGrow=n;
-      return bar;
-    }));
-  }
+  const reading=get('.reading');
+  const trace=get('.trace');
+  const hour=3600000;
+  let busy=false;
   async function observe() {
-    const url='https://flux-status.re8ch.com/';
+    if (busy) return;
+    busy=true;
     try {
-      const res=await fetch(url+'metrics',options());
-      if (!res.ok) throw Error();
-      const rows=new Set((await res.text()).split('\n'));
-      const domain='networking';
-      if (rows.has('re8ch_gitops_observation_current{domain="'+domain+'"} 1')) {
-        const values=['healthy','unhealthy','unknown'].map(state=>{
-          const prefix='re8ch_gitops_health_workloads{domain="'+domain+'",health="'+state+'"} ';
-          return Number([...rows].find(r=>r.startsWith(prefix))?.slice(prefix.length));
-        });
-        if (values.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)) {
-          const [ok,bad,unknown]=values;
-          draw(values,zh ? '网络域 · 健康 '+ok+' / 异常 '+bad+' / 未知 '+unknown : 'Networking · '+ok+' healthy / '+bad+' unhealthy / '+unknown+' unknown',url);
-          return;
-        }
-      }
-    } catch { /* Keep the dated public sample separate from current health. */ }
-    draw([11,4,3],zh?'观测不可用 · 2026-12-14 · 就绪 11 / 过期 4 / 部分 3':'Live data unavailable · 14 Dec 2026 · 11 ready / 4 stale / 3 partial','https://advfab.org/snapshot/');
+      const response=await fetch('https://pillars-infra.github.io/network-gitops/customer-network/network.json',options());
+      if (!response.ok) throw Error();
+      const data=await response.json();
+      const history=data.history;
+      if (data.schemaVersion!=='pillars-network-public-v1'||data.preview||data.step!=='1h'||
+          !Array.isArray(history.t)||!history.t.length||history.t.length>168) throw Error();
+      const samples=new Map();
+      history.t.forEach((time,i)=>{
+        const t=Date.parse(time), median=history.p50Ms[i], high=history.p95Ms[i];
+        if (t%hour===0 && t<=Date.now() && Number.isFinite(median) && median>=0 &&
+            Number.isFinite(high) && high>=median && high<60000) samples.set(t,{median,high});
+      });
+      const last=Math.max(...samples.keys());
+      if (!Number.isFinite(last)) throw Error();
+      const replay=data.stale!==false||Date.now()-last>3*hour;
+      const {median,high}=samples.get(last);
+      const stamp=new Date(last).toISOString().slice(0,16).replace('T',' ')+' UTC';
+      const max=Math.max(1,...Array.from(samples.values(),s=>s.median));
+      const bars=Array.from({length:24},(_,i)=>{
+        const t=last-(23-i)*hour;
+        const point=samples.get(t);
+        const bar=document.createElement('i');
+        bar.style.height=point?Math.max(5,100*point.median/max)+'%':'3px';
+        bar.style.animationDelay=(i*35)+'ms';
+        if (!point) bar.className='missing';
+        bar.title=new Date(t).toISOString().slice(0,13).replace('T',' ')+':00 UTC · '+
+          (point?'P50 '+point.median+' ms':(zh?'无采样':'No sample'));
+        return bar;
+      });
+      trace.replaceChildren(...bars);
+      reading.textContent=(replay?(zh?'历史回放 · ':'Replay · '):'')+stamp+' · P50 '+median+' ms · P95 '+high+' ms ↗';
+    } catch {
+      trace.replaceChildren();
+      reading.textContent=zh?'暂无网络观测 · 查看数据源 ↗':'Network sample unavailable · View source ↗';
+    } finally { busy=false; }
   }
   activity().catch(()=>{}); // Keep the commits link on API errors.
   observe();

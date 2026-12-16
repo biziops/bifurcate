@@ -7,10 +7,7 @@ aside.pulse{width:min(1120px,92%);margin:32px auto 64px;display:grid;grid-templa
 .pulse .repo-links{display:flex;flex-wrap:wrap;gap:14px 28px;grid-column:1/-1;padding:18px 2%;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
 .pulse .bars,.pulse .trace{display:flex;gap:4px;height:46px;align-items:end;margin:16px 0}
 .pulse i{display:block;background:var(--accent);flex:1 1 0;border-radius:3px;transform-origin:bottom}
-.pulse .trace i{height:16px;background:#27b689;transform-origin:left}
-.pulse .trace i:nth-child(2){background:#e99545}
-.pulse .trace i:last-child{background:#939ba9}
-@media(prefers-reduced-motion:no-preference){.pulse i{animation:growBars .8s ease-out}.pulse .trace i{animation:growTrace 1s ease-out}}
+.pulse .trace i.missing{background:currentColor;opacity:.18;animation:none}
+@media(prefers-reduced-motion:no-preference){.pulse i{animation:growBars .8s ease-out backwards}}
 @keyframes growBars{from{transform:scaleY(0)}}
-@keyframes growTrace{from{transform:scaleX(0)}}
 @media(max-width:760px){aside.pulse{grid-template-columns:1fr}.pulse>div{padding:20px 0}}
