@@ -5,3 +5,5 @@
 - [Source](https://github.com/biziops/bifurcate)
 - [Verified packages](https://github.com/biziops/bifurcate/releases)
 - [Billing and metering APIs](https://biziops.github.io/identity-gitops/api/)
+
+Product inquiries and demos: https://re8ch.com/inquire?site=bifurc.org&page=/llms.txt
