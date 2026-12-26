@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import hashlib
-from http.client import HTTPException
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from decimal import Decimal, InvalidOperation, localcontext
 from datetime import datetime, timezone
 import json
@@ -12,6 +12,7 @@ import math
 import os
 import re
 import sqlite3
+import ssl
 import threading
 import time
 import urllib.error
@@ -610,6 +611,200 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
+# Ledger uses two different projected credentials. Neither token is configurable
+# via the customer-provided sink or Prometheus settings.
+LEDGER_MOUNT = Path("/var/run/secrets/re8ch-usage")
+LEDGER_CLASS = "application.ledger.v1"
+LEDGER_KIND = "ledger-runtime"
+LEDGER_API = "tenancy.re8ch.com/v1alpha1"
+LEDGER_HOST = "nuclio-payment-registry-api.payments.svc.cluster.local"
+LEDGER_PATH = "/v1/internal/credits/usage-events"
+
+
+def ledger_targets(config):
+    section = config.get("ledgerRuntime")
+    if not isinstance(section, dict) or section.get("enabled") is not True:
+        return []
+    buyers = section.get("buyers")
+    if set(section) != {"enabled", "buyers"} or not isinstance(buyers, list) or not 1 <= len(buyers) <= 32:
+        raise ValueError("invalid Ledger buyer list")
+    targets, names, uids = [], set(), set()
+    for row in buyers:
+        if not isinstance(row, dict) or set(row) != {"tenant", "namespace", "name", "uid"}:
+            raise ValueError("invalid Ledger target")
+        tenant, namespace, name, uid = (row[k] for k in ("tenant", "namespace", "name", "uid"))
+        if (not all(isinstance(s, str) and re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", s)
+                    for s in (tenant, namespace, name))
+                or not isinstance(uid, str) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", uid)
+                or (tenant, name) in names or uid in uids):
+            raise ValueError("invalid or duplicate Ledger buyer")
+        names.add((tenant, name))
+        uids.add(uid)
+        targets.append((tenant, namespace, name, uid))
+    return targets
+
+
+def ledger_sample(target, item, now):
+    tenant, namespace, name, uid = target
+    meta, spec, status = item["metadata"], item["spec"], item.get("status") or {}
+    generation = meta.get("generation")
+    access = status.get("access") or {}
+    if (item.get("kind") != "TenantServiceInstance" or item.get("apiVersion") != LEDGER_API
+            or (meta.get("namespace"), meta.get("name"), meta.get("uid")) != (namespace, name, uid)
+            or meta.get("deletionTimestamp") or meta.get("labels", {}).get("tenancy.re8ch.com/tenant") != tenant
+            or spec.get("tenantRef") != tenant or spec.get("serviceClass") != LEDGER_CLASS
+            or spec.get("plan") != "managed-access" or spec.get("parameters") != {}
+            or spec.get("lifecycle") != "Requested" or status.get("phase") != "Ready"
+            or type(generation) is not int or generation < 1 or type(status.get("observedGeneration")) is not int
+            or status["observedGeneration"] != generation or access.get("authentication") != "oauth"
+            or access.get("endpointRef") != "https://cn.ledger.re8ch.com"
+            or access.get("runtimeRef") != "service://re8ch-ledger/ledger-api-gateway-local"):
+        return None
+    ready = [c for c in status.get("conditions", []) if c.get("type") == "Ready"]
+    if len(ready) != 1 or ready[0].get("status") != "True" or ready[0].get("reason") != "ExistingServiceEndpointReady":
+        return None
+    stamp = datetime.strptime(ready[0]["lastTransitionTime"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    end = int(stamp.timestamp())
+    return (generation, end) if 0 <= now - end <= 45 else None
+
+
+def ledger_event(target, start, end):
+    tenant, namespace, name, uid = target
+    event = usage_event(tenant, f"service://{tenant}/{name}", "application", "usage.instance_runtime",
+                        end-start, "second", start, end,
+                        {"resourceType": "service-instance", "purpose": "instance-runtime",
+                         "billingEligible": True, "namespace": namespace, "instanceUID": uid},
+                        service_class=LEDGER_CLASS)
+    key = event_id([LEDGER_CLASS, tenant, namespace, name, uid, start, end])
+    event.update(eventId=key, sourceOperationId="birfucate:" + key[3:])
+    return {"eventId": key, "kind": LEDGER_KIND, "start": start, "end": end, "event": event}
+
+
+class LedgerWindow:
+    def __init__(self, target, box):
+        self.target, self.box = target, box
+        self.previous = None
+        with box.connect() as db:
+            db.execute("CREATE TABLE IF NOT EXISTS watermark(uid TEXT PRIMARY KEY, end INTEGER NOT NULL)")
+
+    def observe(self, item, now):
+        previous, self.previous = self.previous, None
+        sample = ledger_sample(self.target, item, now)
+        if not sample:
+            return
+        generation, end = sample
+        if previous and previous[0] == generation and 0 < end - previous[1] <= 45:
+            start = previous[1]
+            record = ledger_event(self.target, start, end)
+            uid = self.target[3]
+            with self.box.connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                saved = db.execute("SELECT end FROM watermark WHERE uid=?", (uid,)).fetchone()
+                if not saved or start >= saved[0]:
+                    db.execute("INSERT INTO events(event_id,event_json,created_at,kind) VALUES(?,?,?,?)",
+                               (record["eventId"], json.dumps(record, sort_keys=True), now, LEDGER_KIND))
+                    db.execute("INSERT OR REPLACE INTO watermark VALUES(?,?)", (uid, end))
+        self.previous = sample
+
+
+def ledger_token(filename):
+    token = (LEDGER_MOUNT / filename).read_text().strip()
+    if not token:
+        raise ValueError("missing Ledger projection")
+    return "Bearer " + token
+
+
+def ledger_watch(target, box):
+    # Start with a named GET for the watch cursor only. No time before the
+    # first fresh MODIFIED heartbeat is charged, including reconnect gaps.
+    _, namespace, name, _ = target
+    path = f"/apis/{LEDGER_API}/namespaces/{namespace}/tenantserviceinstances"
+    ctx = ssl.create_default_context(cafile=str(LEDGER_MOUNT / "ca.crt"))
+    window = LedgerWindow(target, box)
+    cursor = None
+    while True:
+        conn = HTTPSConnection("kubernetes.default.svc", timeout=60, context=ctx)
+        try:
+            headers = {"Authorization": ledger_token("kube-token"), "Accept": "application/json"}
+            if not cursor:
+                conn.request("GET", path + "/" + name, headers=headers)
+                response = conn.getresponse()
+                if response.status != 200:
+                    raise ValueError("Ledger GET failed")
+                cursor = json.loads(response.read(262145))["metadata"]["resourceVersion"]
+            if not isinstance(cursor, str) or not cursor:
+                raise ValueError("missing Ledger cursor")
+            query = urllib.parse.urlencode({"watch": "true", "timeoutSeconds": 300,
+                                            "fieldSelector": "metadata.name=" + name,
+                                            "resourceVersion": cursor})
+            conn.request("GET", path + "?" + query, headers=headers)
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ValueError("Ledger watch unavailable")
+            opened = time.monotonic()
+            while line := response.readline(262145):
+                if len(line) > 262144:
+                    raise ValueError("oversized Ledger observation")
+                change = json.loads(line)
+                if change["type"] != "MODIFIED":
+                    raise ValueError("Ledger watch interrupted")
+                item = change["object"]
+                cursor = item["metadata"]["resourceVersion"]
+                window.observe(item, int(time.time()))
+            # A full watch timeout can resume at its last observed version.
+            # Early disconnects require a new GET and a fresh baseline.
+            if time.monotonic() - opened < 299:
+                raise ValueError("short Ledger watch")
+        finally:
+            conn.close()
+        time.sleep(1)
+
+
+def ledger_deliver(target, box):
+    for key, record in box.pending(limit=25, kind=LEDGER_KIND):
+        start, end = record["start"], record["end"]
+        if (type(start) is not int or type(end) is not int or not 0 < end-start <= 45
+                or record != ledger_event(target, start, end) or record["eventId"] != key):
+            raise ValueError("unexpected Ledger envelope")
+        body = {"event": record["event"], "service_ref": "platform/" + LEDGER_CLASS,
+                "meter_code": "instance_runtime"}
+        headers = {"Authorization": ledger_token("token"), "Content-Type": "application/json",
+                   "Idempotency-Key": key}
+        # Internal service only. No proxy, redirect, configurable URL or shared sink.
+        conn = HTTPConnection(LEDGER_HOST, 8080, timeout=5)
+        try:
+            conn.request("POST", LEDGER_PATH, json.dumps(body).encode(), headers)
+            response = conn.getresponse()
+            if response.status != 202 or json.loads(response.read(65536)).get("event_id") != key:
+                raise ValueError("unconfirmed Ledger usage")
+            box.delivered(key)
+        finally:
+            conn.close()
+    box.prune(30)
+
+
+def ledger_worker(target, path, operation):
+    while True:
+        try:
+            operation(target, Outbox(path))
+        except Exception:
+            # Never log bearer material, tenant names or provider responses.
+            add_metric("birfucate_sink_failures_total", {"sink": operation.__name__}, 1)
+        time.sleep(10)
+
+
+def start_ledger(config, outbox):
+    try:
+        targets = ledger_targets(config)
+    except ValueError:
+        print('{"level":"error","event":"invalid_ledger_targets"}', flush=True)
+        return
+    for target in targets:
+        path = outbox.path.with_name("ledger-" + target[3] + ".db")
+        for operation in (ledger_watch, ledger_deliver):
+            threading.Thread(target=ledger_worker, args=(target, path, operation), daemon=True).start()
+
+
 def loop(config: dict[str, Any], outbox: Outbox) -> None:
     global READY, LAST_SUCCESS
     interval = max(10, int(config.get("collectionIntervalSeconds", 60)))
@@ -643,6 +838,7 @@ def main() -> None:
     parser.add_argument("--outbox", type=Path, default=OUTBOX_PATH)
     args = parser.parse_args()
     config, outbox = json.loads(args.config.read_text()), Outbox(args.outbox)
+    start_ledger(config, outbox)
     threading.Thread(target=loop, args=(config, outbox), daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 9791), Handler).serve_forever()
 
