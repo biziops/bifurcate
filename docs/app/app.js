@@ -161,16 +161,22 @@ async function loadApplications(account) {
   const [apps, events] = await Promise.allSettled([read(account, list), usage ? read(account, usage) : { events: [] }]);
   if (apps.status === 'rejected' || !Array.isArray(apps.value?.applications)) return { note: 'appsFailed' };
   const usageOk = events.status === 'fulfilled' && Array.isArray(events.value?.events);
-  const seen = new Set();
+  const seen = new Set(), period = [Infinity, -Infinity];
   for (const event of usageOk ? events.value.events : []) {
     if (!event || !Number.isFinite(event.quantity) || seen.has(event.eventId)) continue;
     seen.add(event.eventId);
+    const from = Date.parse(event.periodStart), to = Date.parse(event.periodEnd);
+    if (from < to) { period[0] = Math.min(period[0], from); period[1] = Math.max(period[1], to); }
     const meters = totals.get(event.resourceRef) || new Map(), key = JSON.stringify([event.meter, event.unit]);
     meters.set(key, (meters.get(key) || 0) + event.quantity);
     totals.set(event.resourceRef, meters);
   }
   const rows = apps.value.applications.filter(app => typeof app?.id === 'string' && app.id);
-  return { rows, totals, note: !rows.length ? 'emptyApps' : usageOk ? '' : 'usageFailed' };
+  // Usage of anything that is not in the list is shown too, under its own reference.
+  const listed = new Set(rows.map(app => app.id));
+  const others = [...totals.keys()].filter(ref => typeof ref === 'string' && !listed.has(ref)).sort();
+  return { rows, totals, others, period: period[0] < period[1] ? period : null,
+    note: !usageOk ? 'usageFailed' : rows.length ? '' : 'emptyApps' };
 }
 
 // --- page ---
@@ -216,18 +222,28 @@ function render() {
   const note = apps ? apps.note : 'loadingApps';
   $('[data-apps-note]').hidden = !note;
   $('[data-apps-note]').textContent = note && t(note);
-  $('[data-apps]').replaceChildren(...(apps?.rows || []).map(app => {
+  const locale = document.documentElement.lang;
+  const item = (name, ref, links) => {
     const li = document.createElement('li'), title = document.createElement('strong');
-    title.textContent = typeof app.name === 'string' && app.name ? app.name : app.id;
+    title.textContent = name;
     li.append(title);
-    for (const [key, quantity] of apps.totals.get(app.id) || []) {
+    for (const [key, quantity] of apps.totals.get(ref) || []) {
       const [meter, unit] = JSON.parse(key), row = document.createElement('span');
-      row.textContent = meter + ' · ' + quantity.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 6 }) + ' ' + unit;
+      row.textContent = meter + ' · ' + quantity.toLocaleString(locale, { maximumFractionDigits: 6 }) + ' ' + unit;
       li.append(row);
     }
-    li.append(...[link(t('open'), app.url), link(t('manage'), app.manage_url)].filter(Boolean));
+    li.append(...links.filter(Boolean));
     return li;
-  }));
+  };
+  $('[data-apps]').replaceChildren(...(apps?.rows || []).map(app =>
+    item(typeof app.name === 'string' && app.name ? app.name : app.id, app.id,
+      [link(t('open'), app.url), link(t('manage'), app.manage_url)])));
+  const others = apps?.others || [];
+  $('[data-others-title]').hidden = $('[data-others]').hidden = !others.length;
+  $('[data-others]').replaceChildren(...others.map(ref => item(ref, ref, [])));
+  const time = value => new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  $('[data-period]').hidden = !apps?.period;
+  $('[data-period]').textContent = apps?.period ? t('period') + apps.period.map(time).join(' – ') : '';
 }
 
 const form = $('form');
