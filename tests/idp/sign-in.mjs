@@ -169,7 +169,8 @@ try {
     assert.deepEqual(await page.locator('[data-others] li').allTextContents(), ['<b>disk</b>usage.requests · 7 request']);
     assert.match(await page.locator('[data-period]').textContent(), /^Usage for .*2027.* – .*2027/);
     assert.deepEqual(await page.locator('[data-apps] a').evaluateAll((a) => a.map((x) => x.href)), ['https://meta.test/apps/app-1']);
-    assert.deepEqual(reads, [['/applications', true], ['/usage', true]]);
+    // Both are read at the same time, so either can arrive first.
+    assert.deepEqual(reads.sort(), [['/applications', true], ['/usage', true]]);
     const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
     assert.doesNotMatch(kept, /verifier|token|nonce/);
     assert.deepEqual([...hostsSeen].sort(), ['bifurc.org', 'brand-assets.re8ch.com', 'meta.test']);
