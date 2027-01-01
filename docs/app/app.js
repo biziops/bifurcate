@@ -40,7 +40,7 @@ async function discover(url) {
   let response, named;
   try {
     response = await fetch(at + '/.well-known/openid-configuration',
-      { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(15000) });
+      { credentials: 'omit', redirect: 'error', cache: 'no-cache', signal: AbortSignal.timeout(15000) });
     named = (await response.clone().json()).issuer;
   } catch { throw new Refused('unreachable'); }
   // The document must name the address it was read from. Only a final slash may differ.
