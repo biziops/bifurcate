@@ -1,10 +1,10 @@
-name: Sign-in page
+name: Site
 on:
   pull_request:
-    paths: ['docs/app/**', 'docs/protocol/**', 'tests/**', '.github/workflows/sign-in-check.yml']
+    paths: ['docs/**', 'site/**', 'tests/**', '.github/workflows/sign-in-check.yml']
   push:
     branches: [main]
-    paths: ['docs/app/**', 'tests/idp/**']
+    paths: ['docs/**', 'site/**', 'tests/idp/**']
 permissions: {contents: read}
 jobs:
   browser:

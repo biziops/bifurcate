@@ -1,48 +1,84 @@
-<!doctype html><html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bifurcate | Prometheus 资源用量计量</title><meta name="description" content="从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。"><link rel="canonical" href="https://bifurc.org/zh/">
-<link rel="alternate" hreflang="en" href="https://bifurc.org/"><link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/"><link rel="alternate" hreflang="x-default" href="https://bifurc.org/">
-<meta property="og:title" content="Bifurcate | Prometheus 资源用量计量"><meta property="og:description" content="从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。"><meta property="og:url" content="https://bifurc.org/zh/"><meta property="og:type" content="website">
-<script type="application/ld+json">{"name": "Bifurcate Collector", "url": "https://bifurc.org/zh/", "description": "从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。", "applicationCategory": "DeveloperApplication", "operatingSystem": "Python 3.11+", "downloadUrl": "https://github.com/biziops/bifurcate/releases", "codeRepository": "https://github.com/biziops/bifurcate", "@context": "https://schema.org", "@type": ["SoftwareApplication", "SoftwareSourceCode"]}</script><link rel="stylesheet" href="/style.css"><link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg"><script src="/boot.js?v=20261217-b"></script><link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css"><script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
-<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css"><script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
-<link rel="stylesheet" href="/pulse.css"><script defer src="/pulse.js"></script><script defer referrerpolicy="no-referrer" src="https://re8ch.com/cdn/analytics/v1.js"></script>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bifurcate | Prometheus 资源用量计量</title>
+<meta name="description" content="从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://bifurc.org/zh/">
+<link rel="alternate" hreflang="en" href="https://bifurc.org/">
+<link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/">
+<link rel="alternate" hreflang="x-default" href="https://bifurc.org/">
+<meta property="og:title" content="Bifurcate | Prometheus 资源用量计量">
+<meta property="og:description" content="从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。">
+<meta property="og:url" content="https://bifurc.org/zh/">
+<meta property="og:type" content="website">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["SoftwareApplication", "SoftwareSourceCode"], "name": "Bifurcate Collector", "url": "https://bifurc.org/zh/", "description": "从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。", "applicationCategory": "DeveloperApplication", "operatingSystem": "Python 3.11+", "downloadUrl": "https://github.com/biziops/bifurcate/releases", "codeRepository": "https://github.com/biziops/bifurcate"}</script>
+<link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
+<script src="/boot.js?v=a6ad2aecc4"></script>
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
+<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
+<script defer src="/site.js?v=1bdd8e6244"></script>
+<script defer referrerpolicy="no-referrer" src="https://re8ch.com/cdn/analytics/v1.js"></script>
 <script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
 </head>
-<body><re8ch-navigator account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" brand="Bifurcate" product="bifurcate" home-href="/zh/" locale="zh-CN" language-mode="available" language-options='[{"label": "English", "value": "en", "href": "/"}, {"label": "简体中文", "value": "zh-CN", "href": "/zh/"}]' links='[{"label": "\u5b89\u88c5", "href": "#install"}, {"label": "\u7248\u672c", "href": "https://github.com/biziops/bifurcate/releases"}, {"label": "GitHub", "href": "https://github.com/biziops/bifurcate"}]'></re8ch-navigator>
-<main><section class="hero"><div><div class="eyebrow">BIZIOPS / BIFURCATE</div><h1>计量每次用量，<br>保留每笔依据。</h1><p><a style="color:inherit;text-decoration:underline" href="https://re8ch.com/inquire?site=bifurc.org&amp;page=/zh/">产品咨询</a></p><p>从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。</p>
-<div class="actions"><a class="btn" href="#install">安装采集器 ↓</a><a href="https://biziops.github.io/identity-gitops/api/">浏览接口 ↗</a></div></div>
-<figure><figcaption><span>PROMETHEUS</span><span>01 / 03</span></figcaption><svg viewBox="0 0 400 226" aria-hidden="true"><defs><pattern id="d" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#598075"/></pattern></defs><rect width="400" height="226" fill="url(#d)"/><g fill="none" stroke="#ceff79" stroke-width="4"><path d="M8 113H190C265 113 248 36 316 36H390"/><path stroke="#90d5f9" d="M190 113C265 113 248 190 316 190H390"/></g><g fill="#ceff79"><circle cx="12" cy="113" r="8"/><circle cx="388" cy="36" r="8"/><circle cx="388" cy="190" r="8" fill="#90d5f9"/><rect x="142" y="81" width="64" height="64" rx="13"/></g><path d="M158 99h32m-32 14h32m-32 14h32" stroke="#103e35" stroke-width="5"/><g fill="#fff" font-family="monospace"><text x="300" y="22">USAGE</text><text x="300" y="177">QUOTAS</text><text x="141" y="166">OUTBOX</text></g></svg><figcaption>SQLite → API<span>数据流</span></figcaption></figure></section>
-<aside class="pulse" data-repo="biziops/bifurcate" aria-label="开源项目">
- <div><small>01 / GITHUB</small><h2><a href="https://github.com/biziops/bifurcate">biziops/bifurcate</a></h2>
- <div class="bars" aria-hidden="true"></div><a class="activity" href="https://github.com/biziops/bifurcate/commits">提交历史 ↗</a></div>
- <div><small>02 / RE8CH CLOUD</small><h2>网络延迟 P50 · 24 小时</h2>
- <div class="trace" role="img" aria-label="浅色短线表示无采样"></div><a class="reading" href="https://cluster.re8ch.com/zh-CN/#network">查看观测 ↗</a></div>
- <div class="repo-links"><a href="https://github.com/biziops/bifurcate/pulse">动态 ↗</a><a href="https://github.com/biziops/bifurcate/issues">议题 ↗</a><a href="https://github.com/biziops/bifurcate/pulls">合并请求 ↗</a><a href="https://github.com/biziops/bifurcate/projects">项目 ↗</a><a href="https://github.com/biziops/bifurcate/milestones">里程碑 ↗</a></div>
-</aside>
-<section class="cards"><article><small>01</small><h2>采集</h2><p>读取 Prometheus 指标，独立记录实际资源用量，定价由计费系统处理。</p></article><article><small>02</small><h2>持久化</h2><p>待发送事件写入本地 SQLite 队列。同一事件 ID 携带不同内容时报告冲突。</p></article><article><small>03</small><h2>交付</h2><p>用量与配额观测分别投递。接收端负责 Credits 记账与结算。</p></article></section>
-<section id="install"><a href="#channels">Homebrew · APT · Helm · PyPI · OpenTelemetry ↓</a><h2>验签与安装</h2><p>请在空目录操作，需 Python 3.11+、GitHub CLI 和 uv。</p><pre><code>gh release download v0.6.0 -R biziops/bifurcate -p '*.whl'
-gh attestation verify bifurcate_collector-0.6.0-py3-none-any.whl -R biziops/bifurcate
-uv tool install ./bifurcate_collector-0.6.0-py3-none-any.whl
-bifurcate-collector --help</code></pre><p>采集前请提供私有配置与持久化队列，并限制指标端口的访问范围。</p><a href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">v0.6.0 · Python wheel / Linux amd64 OCI ↗</a></section><section id="channels">
-<h2>按平台安装</h2>
-<h3>Homebrew · macOS / Linux</h3><pre><code>brew tap biziops/bifurcate https://github.com/biziops/bifurcate.git
-brew install biziops/bifurcate/bifurcate-collector
-bifurcate-collector --help</code></pre>
-<h3>APT · Debian 12+ / Ubuntu 24.04+</h3>
-<p>需要 curl、GnuPG 及 Python 3.11+。请先检查仓库签名指纹。</p>
-<pre><code>set -eu
-curl -fsSLo bifurcate.gpg https://bifurc.org/apt/bifurcate.gpg
-test "$(gpg --show-keys --with-colons bifurcate.gpg | awk -F: '/^fpr:/{print $10;exit}')" = "8ADB98E8744324FA89EBB29F49A2BAE6CFA9F9DD"
-sudo install -Dm644 bifurcate.gpg /etc/apt/keyrings/bifurcate.gpg
-echo 'deb [signed-by=/etc/apt/keyrings/bifurcate.gpg] https://bifurc.org/apt/ ./' | sudo tee /etc/apt/sources.list.d/bifurcate.list
-sudo apt-get update
-sudo apt-get install bifurcate-collector</code></pre>
-<h3>Helm · Kubernetes / Linux amd64</h3>
-<pre><code>helm repo add bifurcate https://bifurc.org/charts
-helm repo update bifurcate
-helm upgrade --install bifurcate bifurcate/bifurcate --namespace metering --create-namespace</code></pre>
-<p>默认只开启健康指标。实际计量需提供私有配置。 <a href="https://github.com/biziops/bifurcate/tree/main/charts/bifurcate">Chart ↗</a></p>
-<h3>PyPI / uv</h3><p>PyPI 发布授权待完成，当前可用上方已验签的 wheel 安装。</p>
-<h3>VictoriaMetrics · OpenTelemetry</h3><p>通过私有端口 9791 抓取 /metrics/health。租户明细请保留在内网。 <a href="https://github.com/biziops/bifurcate/tree/main/observability">采集配置 ↗</a></p>
-</section></main>
-<re8ch-footer brand-logo="https://brand-assets.re8ch.com/SVG/logo.svg" active-product="bifurcate" locale="zh-CN" language-mode="available" language-options='[{"label": "English", "value": "en", "href": "/"}, {"label": "简体中文", "value": "zh-CN", "href": "/zh/"}]'></re8ch-footer></body></html>
+<body>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/zh/" max-width="1160px" glass-opacity="0.4" locale="zh-CN" account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/&quot;}]" links="[{&quot;label&quot;: &quot;概览&quot;, &quot;href&quot;: &quot;/zh/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;安装&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}, {&quot;label&quot;: &quot;接入协议&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<section class="hero wrap glass">
+<div class="hero-text">
+<nav class="crumbs" aria-label="位置"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/zh/">Bifurcate</a><i>/</i><span aria-current="page">概览</span></nav>
+<h1>计量每次用量，保留每笔依据。</h1>
+<p>从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。</p>
+</div>
+<div class="hero-tools">
+<a class="button primary" href="/zh/install/">安装采集器</a>
+<a class="button" href="https://github.com/biziops/bifurcate">GitHub ↗</a>
+<a class="text-button" href="https://re8ch.com/inquire?site=bifurc.org&amp;page=/zh/">产品咨询</a>
+</div>
+</section>
+<main class="wrap glass">
+<dl class="stats">
+<div><dt>最新版本</dt><dd><a href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">v0.6.0</a></dd></div>
+<div><dt>许可证</dt><dd><a href="https://github.com/biziops/bifurcate/blob/main/LICENSE">Apache-2.0</a></dd></div>
+<div><dt>运行环境</dt><dd>Python 3.11+</dd></div>
+<div><dt>职责范围</dt><dd>计量与账单</dd><dd class="note">不收款</dd></div>
+</dl>
+
+<h2>用量怎么流转</h2>
+<div class="card flow">
+<div class="flow-source"><small>来源</small><strong>Prometheus</strong><p>定时读取指标。实际用量独立记录，与定价分开。</p></div>
+<div class="flow-hub"><small>采集器</small><strong>SQLite 待发队列</strong><p>待发送事件在重启后仍然保留。同一事件 ID 携带不同内容时报告冲突。</p></div>
+<ul class="flow-branches">
+<li><div><b>用量事件</b><span class="chip https">HTTPS POST</span></div><small>发往你的计费接口，由它负责记账与结算</small></li>
+<li><div><b>配额观测</b><span class="chip https">HTTPS POST</span></div><small>Kubernetes 配额，走单独的投递通道</small></li>
+<li><div><b>健康指标</b><span class="chip">/metrics/health</span></div><small>供你自己的监控抓取，不含租户明细</small></li>
+</ul>
+</div>
+
+<h2>项目里有什么</h2>
+<div class="card table-card"><table class="directory">
+<thead><tr><th>组成部分</th><th>接口</th><th>文档</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="meter"></i><div><b>用量采集器</b><code>bifurcate_collector.py</code></div></div></td><td><span class="chip">CLI</span> <span class="chip">OCI</span></td><td><a href="/zh/install/">安装</a></td><td><span class="pill">v0.6.0</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="cluster"></i><div><b>Helm chart</b><code>charts/bifurcate</code></div></div></td><td><span class="chip">Helm</span></td><td><a href="/zh/install/#helm">在 Kubernetes 上安装</a></td><td><span class="pill">v0.6.0</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="pulse"></i><div><b>采集器监控</b><code>observability</code></div></div></td><td><span class="chip">Prometheus</span> <span class="chip">OpenTelemetry</span></td><td><a href="/zh/install/#monitoring">抓取健康指标</a></td><td><span class="pill">v0.6.0</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="key"></i><div><b>用自己的身份服务登录</b><code>docs/app</code></div></div></td><td><span class="chip https">OpenID Connect</span></td><td><a href="/app/?lang=zh">打开登录页</a></td><td><span class="pill">已上线</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="doc"></i><div><b>身份服务接入协议</b><code>docs/protocol/v0.md</code></div></div></td><td><span class="chip https">HTTPS</span></td><td><a href="/zh/protocol/">阅读协议</a></td><td><span class="pill warn">草案 v0</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="event"></i><div><b>用量事件格式</b><code>usage-event.schema.json</code></div></div></td><td><span class="chip">JSON Schema</span></td><td><a href="/zh/protocol/#usage-events">字段与示例</a></td><td><span class="pill warn">草案 v0</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="code"></i><div><b>提供方代码库</b><code>bifurcate_provider</code></div></div></td><td><span class="chip">Python</span></td><td><a href="https://github.com/biziops/bifurcate/blob/main/formal/README.md">授权与计量 ↗</a></td><td><span class="pill muted">可选</span></td></tr>
+</tbody></table></div>
+
+<h2>开源</h2>
+<div class="card source" data-repo="biziops/bifurcate">
+<div><b><a href="https://github.com/biziops/bifurcate">biziops/bifurcate</a></b><p class="note" data-activity>在 GitHub 上公开开发。</p></div>
+<div class="bars" aria-hidden="true" hidden></div>
+<nav aria-label="GitHub"><a class="button" href="https://github.com/biziops/bifurcate/commits">提交</a><a class="button" href="https://github.com/biziops/bifurcate/issues">议题</a><a class="button" href="https://github.com/biziops/bifurcate/pulls">合并请求</a><a class="button" href="https://github.com/biziops/bifurcate/releases">版本</a></nav>
+</div>
+</main>
+<re8ch-footer brand-logo="https://brand-assets.re8ch.com/SVG/logo.svg" active-product="bifurcate" locale="zh-CN" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/&quot;}]"></re8ch-footer>
+</body>
+</html>

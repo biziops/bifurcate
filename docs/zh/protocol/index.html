@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>身份服务接入协议 | Bifurcate</title>
+<meta name="description" content="身份服务要用于登录 bifurc.org、列出应用和提供用量，需要满足哪些要求。">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://bifurc.org/zh/protocol/">
+<link rel="alternate" hreflang="en" href="https://bifurc.org/protocol/">
+<link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/protocol/">
+<link rel="alternate" hreflang="x-default" href="https://bifurc.org/protocol/">
+<meta property="og:title" content="身份服务接入协议 | Bifurcate">
+<meta property="og:description" content="身份服务要用于登录 bifurc.org、列出应用和提供用量，需要满足哪些要求。">
+<meta property="og:url" content="https://bifurc.org/zh/protocol/">
+<meta property="og:type" content="website">
+<link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
+<script src="/boot.js?v=a6ad2aecc4"></script>
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
+<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
+<script defer src="/site.js?v=1bdd8e6244"></script>
+<script defer referrerpolicy="no-referrer" src="https://re8ch.com/cdn/analytics/v1.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
+</head>
+<body>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/zh/" max-width="1160px" glass-opacity="0.4" locale="zh-CN" account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}]" links="[{&quot;label&quot;: &quot;概览&quot;, &quot;href&quot;: &quot;/zh/&quot;}, {&quot;label&quot;: &quot;安装&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}, {&quot;label&quot;: &quot;接入协议&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<section class="hero wrap glass">
+<div class="hero-text">
+<nav class="crumbs" aria-label="位置"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/zh/">Bifurcate</a><i>/</i><span aria-current="page">接入协议</span></nav>
+<h1>身份服务接入协议 <span class="pill warn">草案 v0</span></h1>
+<p>身份服务要用于登录 bifurc.org、列出应用和提供用量，需要满足哪些要求。</p>
+</div>
+<div class="hero-tools">
+<a class="button primary" href="/app/?lang=zh">用你的身份服务试试</a>
+<a class="button" href="https://biziops.github.io/identity-gitops/api/">计费接口 ↗</a>
+</div>
+<nav class="hero-views" aria-label="本页内容"><a href="#endpoints">接口一览</a><a href="#sign-in">登录</a><a href="#applications">应用</a><a href="#usage-events">用量事件</a><a href="#own-copy">自行部署</a></nav>
+</section>
+<main class="wrap glass">
+<h2 id="endpoints">接口一览</h2>
+<div class="card table-card"><table class="directory api">
+<thead><tr><th>请求</th><th>用途</th><th>是否必需</th></tr></thead>
+<tbody>
+<tr><td><span class="method get">GET</span> <code>/.well-known/openid-configuration</code></td><td>说明 issuer 和下面各个地址</td><td><span class="pill">必需</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>authorization_endpoint</code></td><td>授权码加 PKCE（S256）登录</td><td><span class="pill">必需</span></td></tr>
+<tr><td><span class="method">POST</span> <code>token_endpoint</code></td><td>换取令牌，不使用客户端密钥</td><td><span class="pill">必需</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>jwks_uri</code></td><td>验证 ID 令牌的公钥</td><td><span class="pill">必需</span></td></tr>
+<tr><td><span class="method">POST</span> <code>registration_endpoint</code></td><td>把浏览器登记为公开客户端</td><td><span class="pill muted">可选</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>userinfo_endpoint</code></td><td>ID 令牌没有名称时读取显示名</td><td><span class="pill muted">可选</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>bifurcate_applications_endpoint</code></td><td>当前账号可见的应用</td><td><span class="pill muted">可选</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>bifurcate_usage_endpoint</code></td><td>这些应用的用量事件</td><td><span class="pill muted">可选</span></td></tr>
+</tbody></table></div>
+<article class="prose">
+<p>任何符合本页要求的身份服务（IdP），都可以用来登录 <a href="https://bifurc.org/app/">https://bifurc.org/app/</a>。没有哪一家享有特权，也不需要事先审批。Bifurcate 只做计量和账单，不收款。</p>
+<p>这是草案，v1 之前名称可能会变。</p>
+<h2 id="sign-in">1. 登录（必需）</h2>
+<p>本站是静态网站，浏览器作为 OpenID Connect 公开客户端，直接与身份服务通信。身份服务必须：</p>
+<ol><li>通过 HTTPS 提供 <code>&lt;issuer&gt;/.well-known/openid-configuration</code>，其中的 <code>issuer</code> 与用户填写的地址一致，只允许末尾斜杠不同。<code>localhost</code> 和 <code>127.0.0.1</code> 可以用 HTTP。</li><li>支持 <code>response_type=code</code> 加 PKCE，并在 <code>code_challenge_methods_supported</code> 里列出 <code>S256</code>。</li><li>接受公开客户端，即 <code>token_endpoint_auth_method</code> 为 <code>none</code>。强制要求客户端密钥的服务无法用于静态网站。</li><li>返回已签名的 ID 令牌，包含 <code>iss</code>、<code>sub</code>、<code>aud</code>、<code>exp</code>、<code>iat</code> 和请求时发出的 <code>nonce</code>。</li><li>配置文件、<code>jwks_uri</code>、<code>token_endpoint</code> 允许本站跨域访问（CORS）。如果提供客户端登记、用户信息、应用和用量接口，它们也要允许。</li></ol>
+<h3>使用哪个客户端 ID</h3>
+<p>按顺序取第一个符合的：</p>
+<div class="card table-card"><table><thead><tr><th></th><th>条件</th><th>做法</th></tr></thead><tbody><tr><td>1</td><td>用户填写了客户端 ID</td><td>使用它，并记在当前浏览器</td></tr><tr><td>2</td><td>支持 <code>client_id_metadata_document_supported</code> 和 <code>authorization_response_iss_parameter_supported</code></td><td>客户端 ID 为 <code>https://bifurc.org/app/client.json</code>（<a href="https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/">草案</a>）</td></tr><tr><td>3</td><td>提供 <code>registration_endpoint</code></td><td>浏览器自动登记一个公开客户端（<a href="https://www.rfc-editor.org/rfc/rfc7591">RFC 7591</a>）</td></tr><tr><td>4</td><td>以上都没有</td><td>页面显示回调地址，由用户手动登记</td></tr></tbody></table></div>
+<h3>回调地址</h3>
+<p>身份服务应当在授权响应里返回 <code>iss</code>，并用 <code>authorization_response_iss_parameter_supported</code> 声明（<a href="https://www.rfc-editor.org/rfc/rfc9207">RFC 9207</a>）。这时回调地址是 <code>https://bifurc.org/app/</code>。</p>
+<p>否则回调地址是 <code>https://bifurc.org/app/?idp=&lt;标记&gt;</code>，标记取 issuer 的 SHA-256 经 base64url 编码后的前 16 个字符。这样每个身份服务都有自己的回调地址，无法把别家的登录结果冒充成自己的。</p>
+<h3>如何认定一个人</h3>
+<p>账号由 <code>iss</code> 和 <code>sub</code> 共同确定，不能用邮箱或姓名匹配。<code>name</code> 或 <code>preferred_username</code> 只用于显示。请求的 scope 是 <code>openid</code>、<code>profile</code>，如果 <code>scopes_supported</code> 列出了 <code>bifurcate.read</code> 也会请求它。不请求邮箱。</p>
+<h3>本站保存什么</h3>
+<p>令牌只在页面内存里，刷新即消失。浏览器会保存上次使用的 issuer 和公开的客户端 ID。在本页退出不会结束身份服务那边的会话。</p>
+<h2 id="applications">2. 应用（可选）</h2>
+<p>应用的创建和删除留在身份服务，本站只负责列出。在 OpenID 配置里加上：</p>
+<pre><code>{
+  "bifurcate_applications_endpoint": "https://id.example.org/bifurcate/applications",
+  "bifurcate_usage_endpoint": "https://id.example.org/bifurcate/usage"
+}</code></pre>
+<p>两者都是 <code>GET</code> 请求，访问令牌放在 <code>Bearer</code> 请求头里。令牌能看到哪些应用由身份服务决定。不跟随重定向，地址必须是 HTTPS。</p>
+<pre><code>{"applications": [
+  {"id": "app-1", "name": "Notes", "url": "https://notes.example.org", "manage_url": "https://id.example.org/apps/app-1"}
+]}</code></pre>
+<p><code>id</code> 必填。<code>url</code> 和 <code>manage_url</code> 只有是 HTTPS 时才显示。</p>
+<h2 id="usage-events">3. 用量事件（可选）</h2>
+<p>用量接口返回 <code>{&quot;events&quot;: [...]}</code>。采集器投递给账单服务时用的也是同一种事件格式，见 <a href="/protocol/usage-event.schema.json">usage-event.schema.json</a>：</p>
+<pre><code>{
+  "eventId": "01-example", "resourceRef": "app-1", "meter": "usage.requests",
+  "quantity": 1200, "unit": "request",
+  "periodStart": "2027-01-01T00:00:00Z", "periodEnd": "2027-01-01T01:00:00Z"
+}</code></pre>
+<ul><li><code>resourceRef</code> 等于应用的 <code>id</code>。不在列表里的资源，用量会按 <code>resourceRef</code> 单独列出。</li><li>同一个 <code>eventId</code> 只计一次，用不同内容重复发送属于错误。</li><li>数量只是测量值。定价、出账和收款是另外的步骤。</li></ul>
+<p>要接收采集器的事件，请接受 <code>POST {&quot;events&quot;: [...]}</code>，并返回 <code>201</code> 和 <code>{&quot;accepted&quot;: [&quot;&lt;eventId&gt;&quot;, ...]}</code>，列出请求里的每个事件。其他返回都会让采集器重发同一批事件。</p>
+<div class="card table-card"><table class="directory fields"><thead><tr><th>字段</th><th>类型</th><th>是否必需</th><th>含义</th></tr></thead><tbody><tr><td><code>eventId</code></td><td><span class="chip">string</span></td><td><span class="pill">必需</span></td><td>同一 ID 内容必须相同，只计一次。</td></tr><tr><td><code>resourceRef</code></td><td><span class="chip">string</span></td><td><span class="pill">必需</span></td><td>用量属于哪个资源，等于应用列表里的应用 id。</td></tr><tr><td><code>meter</code></td><td><span class="chip">string</span></td><td><span class="pill">必需</span></td><td>计量项。</td></tr><tr><td><code>quantity</code></td><td><span class="chip">number</span></td><td><span class="pill">必需</span></td><td>测得的数量，不小于 0。</td></tr><tr><td><code>unit</code></td><td><span class="chip">string</span></td><td><span class="pill">必需</span></td><td>数量的单位。</td></tr><tr><td><code>periodStart</code></td><td><span class="chip">date-time</span></td><td><span class="pill">必需</span></td><td>计量时段的开始时间。</td></tr><tr><td><code>periodEnd</code></td><td><span class="chip">date-time</span></td><td><span class="pill">必需</span></td><td>计量时段的结束时间。</td></tr><tr><td><code>schemaVersion</code></td><td><span class="chip">string</span></td><td><span class="pill muted">可选</span></td><td>采集器 0.6.0 发送 usage.re8ch.com/v1。</td></tr><tr><td><code>tenantRef</code></td><td><span class="chip">string</span></td><td><span class="pill muted">可选</span></td><td>使用者，按提供方自己的租户命名。</td></tr><tr><td><code>serviceClass</code></td><td><span class="chip">string</span></td><td><span class="pill muted">可选</span></td><td>服务类别，例如 compute.workload.v1。</td></tr><tr><td><code>regionRef</code></td><td><span class="chip">string</span></td><td><span class="pill muted">可选</span></td><td>测量所在的区域或来源。</td></tr><tr><td><code>observedAt</code></td><td><span class="chip">date-time</span></td><td><span class="pill muted">可选</span></td><td>观测到该数量的时间。</td></tr><tr><td><code>sourceOperationId</code></td><td><span class="chip">string</span></td><td><span class="pill muted">可选</span></td><td>来源系统里产生该事件的操作。</td></tr><tr><td><code>dimensions</code></td><td><span class="chip">object</span></td><td><span class="pill muted">可选</span></td><td>更多细节，例如资源类型。</td></tr><tr><td><code>pricingApplied</code></td><td><span class="chip">boolean</span></td><td><span class="pill muted">可选</span></td><td>是否已经计价。</td></tr><tr><td><code>accountingPosted</code></td><td><span class="chip">boolean</span></td><td><span class="pill muted">可选</span></td><td>是否已经记账。</td></tr><tr><td><code>cost</code></td><td><span class="chip">number</span></td><td><span class="pill muted">可选</span></td><td>仅当 pricingApplied 为 true。这是应计金额，不是收款。</td></tr><tr><td><code>currency</code></td><td><span class="chip">string</span></td><td><span class="pill muted">可选</span></td><td>金额的币种。</td></tr></tbody></table></div>
+<h2 id="own-copy">部署你自己的一份</h2>
+<p>网站就是 <code>docs/</code> 目录，页面由 <code>python3 site/build.py</code> 从 <code>site/</code> 生成。换域名时修改 <code>site/</code> 和 <code>docs/app/client.json</code> 里的地址。<code>docs/app/app.js</code> 会按所在位置确定回调地址，其中的 <code>PRESETS</code> 是显示为按钮的身份服务。</p>
+<p><code>tests/idp/</code> 会在 Chrome 里用真实的 OpenID Connect 服务端和恶意服务端测试这个页面。</p>
+</article>
+<p class="note"><a href="https://github.com/biziops/bifurcate/tree/main/docs/protocol">本文档源文件 ↗</a></p>
+</main>
+<re8ch-footer brand-logo="https://brand-assets.re8ch.com/SVG/logo.svg" active-product="bifurcate" locale="zh-CN" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}]"></re8ch-footer>
+</body>
+</html>

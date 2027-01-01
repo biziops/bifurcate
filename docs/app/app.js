@@ -2,7 +2,7 @@
 // There is no backend: the browser talks to the provider directly. Tokens stay in memory, so a
 // reload signs this page out. Only the chosen issuer and public client IDs are stored.
 import * as oauth from './vendor/oauth4webapi-3.8.9.js';
-import { texts } from './texts.js?v=e517bfa4f7';
+import { texts } from './texts.js?v=f2b84024ef';
 
 // Shown as buttons above the form. Every entry goes through the same checks as a typed issuer.
 const PRESETS = [{ name: 'BiziOps', issuer: 'https://bzops.net', client: 'bifurc-web' }];
@@ -199,9 +199,8 @@ function render() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   document.title = t('pageTitle') + ' | Bifurcate';
   document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
-  $('[data-home]').href = lang === 'zh' ? '/zh/' : '/';
+  document.querySelectorAll('[data-page]').forEach(el => { el.setAttribute('href', (lang === 'zh' ? '/zh' : '') + el.dataset.page); });
   $('[data-lang]').textContent = lang === 'zh' ? 'English' : '简体中文';
-  $('[data-protocol]').href = 'https://github.com/biziops/bifurcate/blob/main/docs/protocol/v0' + (lang === 'zh' ? '.zh' : '') + '.md';
   $('[role=alert]').hidden = !error;
   $('[role=alert]').textContent = error && t(error);
   $('[data-busy]').hidden = !busy;
@@ -223,24 +222,26 @@ function render() {
   $('[data-apps-note]').hidden = !note;
   $('[data-apps-note]').textContent = note && t(note);
   const locale = document.documentElement.lang;
+  const cell = (...content) => { const td = document.createElement('td'); td.append(...content); return td; };
+  const element = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
   const item = (name, ref, links) => {
-    const li = document.createElement('li'), title = document.createElement('strong');
-    title.textContent = name;
-    li.append(title);
-    for (const [key, quantity] of apps.totals.get(ref) || []) {
-      const [meter, unit] = JSON.parse(key), row = document.createElement('span');
-      row.textContent = meter + ' · ' + quantity.toLocaleString(locale, { maximumFractionDigits: 6 }) + ' ' + unit;
-      li.append(row);
-    }
-    li.append(...links.filter(Boolean));
-    return li;
+    const tr = document.createElement('tr');
+    const usage = [...apps.totals.get(ref) || []].map(([key, quantity]) => {
+      const [meter, unit] = JSON.parse(key), row = document.createElement('div');
+      row.append(element('code', meter), element('span', quantity.toLocaleString(locale, { maximumFractionDigits: 6 }) + ' ' + unit));
+      return row;
+    });
+    tr.append(cell(element('b', name), ...(name === ref ? [] : [element('code', ref)])), cell(...usage));
+    if (links) tr.append(cell(...links.filter(Boolean)));
+    return tr;
   };
-  $('[data-apps]').replaceChildren(...(apps?.rows || []).map(app =>
+  const rows = apps?.rows || [], others = apps?.others || [];
+  $('[data-apps]').replaceChildren(...rows.map(app =>
     item(typeof app.name === 'string' && app.name ? app.name : app.id, app.id,
       [link(t('open'), app.url), link(t('manage'), app.manage_url)])));
-  const others = apps?.others || [];
-  $('[data-others-title]').hidden = $('[data-others]').hidden = !others.length;
-  $('[data-others]').replaceChildren(...others.map(ref => item(ref, ref, [])));
+  $('[data-apps]').closest('.card').hidden = !rows.length;
+  $('[data-others-title]').hidden = $('[data-others]').closest('.card').hidden = !others.length;
+  $('[data-others]').replaceChildren(...others.map(ref => item(ref, ref)));
   const time = value => new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   $('[data-period]').hidden = !apps?.period;
   $('[data-period]').textContent = apps?.period ? t('period') + apps.period.map(time).join(' – ') : '';

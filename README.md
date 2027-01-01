@@ -13,6 +13,9 @@ Provide a private JSON configuration and writable persistent outbox. Restrict th
 
 Origin: [biziops/identity-gitops](https://github.com/biziops/identity-gitops/tree/9011e58/tools/metering).
 
+The website in `docs/` is built from `site/`. Edit there, then run
+`python3 site/build.py`.
+
 [Provider authorization and measurement](formal/README.md) covers the optional
 Python interface for services using existing Bifurcate subscriptions.
 
