@@ -5,7 +5,7 @@ import * as oauth from './vendor/oauth4webapi-3.8.9.js';
 import { texts } from './texts.js';
 
 // Shown as buttons above the form. Every entry goes through the same checks as a typed issuer.
-const PRESETS = [];
+const PRESETS = [{ name: 'BiziOps', issuer: 'https://bzops.net', client: 'bifurc-web' }];
 const PENDING = 'bifurcate.signin.pending', LAST = 'bifurcate.signin.last', LANG = 'bifurcate.lang';
 const clientKey = issuer => 'bifurcate.signin.client:' + issuer.trim().replace(/\/$/, '');
 const base = new URL('./', location.href);
@@ -174,7 +174,10 @@ async function loadApplications(account) {
 }
 
 // --- page ---
-let lang = new URLSearchParams(location.search).get('lang') || stored(LANG) || navigator.language;
+const chosen = new URLSearchParams(location.search).get('lang');
+// Remembered, so that the page is in the same language after the trip to the provider.
+if (chosen) store(LANG, chosen);
+let lang = chosen || stored(LANG) || navigator.language;
 let account = null, apps = null, error = '', busy = '';
 const t = key => texts[lang][key];
 
