@@ -25,10 +25,15 @@ formula.write_text(f'''class BifurcateCollector < Formula
       #!/bin/sh
       exec "#{{python}}" -I "#{{libexec}}/bifurcate_collector.py" "$@"
     EOS
+    (bin/"bifurcate-billing").write <<~EOS
+      #!/bin/sh
+      exec "#{{python}}" -I "#{{libexec}}/bifurcate_billing.py" "$@"
+    EOS
   end
 
   test do
     assert_match "--outbox", shell_output("#{{bin}}/bifurcate-collector --help")
+    assert_match "--prices", shell_output("#{{bin}}/bifurcate-billing --help")
   end
 end
 ''')

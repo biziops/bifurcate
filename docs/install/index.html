@@ -18,7 +18,7 @@
 <script src="/boot.js?v=a6ad2aecc4"></script>
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
-<link rel="stylesheet" href="/site.css?v=abaed09e86">
+<link rel="stylesheet" href="/site.css?v=b3ffccfd9b">
 <script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
 <script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
 <script defer src="/site.js?v=1bdd8e6244"></script>
@@ -34,7 +34,7 @@
 <p>Supply a private configuration and persistent outbox before collecting. Limit metrics access to trusted clients.</p>
 </div>
 <div class="hero-tools"><a class="button" href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">v0.6.0 ↗</a></div>
-<nav class="hero-views" data-tabs aria-label="Ways to install"><a href="#wheel">Verified wheel</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#monitoring">Monitoring</a></nav>
+<nav class="hero-views" data-tabs aria-label="Ways to install"><a href="#wheel">Verified wheel</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#billing">Billing</a><a href="#monitoring">Monitoring</a></nav>
 </section>
 <main class="wrap glass">
 <section class="panel" id="wheel">
@@ -76,6 +76,35 @@ helm upgrade --install bifurcate bifurcate/bifurcate --namespace metering --crea
 <h2>PyPI</h2>
 <p><span class="pill warn">Not published yet</span></p>
 <p>Pending PyPI publisher authorization. Use the verified wheel until the package is listed. <a href="#wheel">Verified wheel</a></p>
+</section>
+<section class="panel" id="billing">
+<h2>Make your first bill</h2>
+<p>The billing service comes with the collector from version 0.7.0. This installs it from source:</p>
+<pre><code>uv tool install git+https://github.com/biziops/bifurcate</code></pre>
+<h3>1. Write down your prices</h3>
+<p>Save as prices.json. Here a core-hour costs 0.20, and the collector measures in core-seconds. A meter without a price stops the bill; a free one needs the price 0.</p>
+<pre><code>{
+  "currency": "CNY",
+  "decimals": 2,
+  "prices": {
+    "occupancy.tenant-namespace-cpu-request": {"unit": "core-second", "per": 3600, "billedUnit": "core-hour", "price": "0.20"}
+  }
+}</code></pre>
+<h3>2. Start the service</h3>
+<p>One token lets the collector send usage. The other, for you alone, reads and issues bills.</p>
+<pre><code>(umask 077; openssl rand -hex 32 &gt; collector.token; openssl rand -hex 32 &gt; owner.token)
+bifurcate-billing --prices prices.json --database billing.db \
+  --collector-token collector.token --owner-token owner.token</code></pre>
+<h3>3. Connect the collector</h3>
+<p>Add this to the collector configuration and point BIRFUCATE_USAGE_TOKEN_PATH at collector.token. Only the tenants you list are sent.</p>
+<pre><code>"occupancySink": {"enabled": true, "url": "http://localhost:9792/usage-events", "allowedTenants": ["customer-a"]}</code></pre>
+<h3>4. Look, then issue</h3>
+<p>The first command changes nothing. The second fixes the bill; repeating it returns the same bill.</p>
+<pre><code>curl -H "Authorization: Bearer $(cat owner.token)" \
+  "http://localhost:9792/bill-lines?tenantRef=customer-a&amp;before=2027-01-01T01:00:00Z"
+curl -H "Authorization: Bearer $(cat owner.token)" http://localhost:9792/bills \
+  -d '{"tenantRef": "customer-a", "before": "2027-01-01T01:00:00Z"}'</code></pre>
+<p>The service listens on this computer only. Put HTTPS in front before opening it to a network. It has no taxes, discounts or refunds, and the Helm chart does not include it yet. <a href="/docs/api/">API reference</a></p>
 </section>
 <section class="panel" id="monitoring">
 <h2>Monitor the collector</h2>

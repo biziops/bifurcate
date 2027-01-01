@@ -16,8 +16,8 @@ LANGS = ('en', 'zh')
 # name: path, crumb, title, description, source that the page shows
 PAGES = {
     'home': ('/', ('Overview', '概览'), ('Bifurcate | From resource usage to a bill', 'Bifurcate | 从资源用量到账单'),
-             ('Bifurcate measures what each customer used and sends usage records to your billing service, which prices them. Your own payment provider collects the money.',
-              'Bifurcate 测量每个客户用了多少，把用量记录发给你的计费服务定价出账。钱由你自己的收款方收取。')),
+             ('Bifurcate measures what each customer used and bills it at the prices you set. Your own payment provider collects the money; it never passes through Bifurcate.',
+              'Bifurcate 测量每个客户用了多少，按你定的单价算出账单。钱由你自己的收款方收取，不经过 Bifurcate。')),
     'install': ('/install/', ('Install', '安装'), ('Install | Bifurcate', '安装 | Bifurcate'),
                 ('Verify and install the Bifurcate collector from a signed wheel, Homebrew, APT or Helm.',
                  '用已验签的 wheel、Homebrew、APT 或 Helm 安装 Bifurcate 采集器。')),
@@ -25,8 +25,8 @@ PAGES = {
                  ('What an identity provider must support to sign people in at bifurc.org, list their applications and report usage.',
                   '身份服务要用于登录 bifurc.org、列出应用和提供用量，需需要满足哪些要求。')),
     'api': ('/docs/api/', ('API', '接口文档'), ('API reference | Bifurcate', '接口文档 | Bifurcate'),
-            ('What the collector serves, what it sends to your billing service, and what an identity provider may offer.',
-             '采集器提供哪些接口，会向你的计费服务发送什么，身份服务可以提供什么。')),
+            ('What the collector and the billing service offer, and what an identity provider may add.',
+             '采集器和计费服务提供哪些接口，身份服务还可以提供什么。')),
 }
 # The schema is English only. A field missing here stops the build.
 FIELDS = {
@@ -56,7 +56,7 @@ STEPS = (
      ('2 cores', '2 核'), ('held for 1 hour', '占用 1 小时'), (('metrics',), ('读取指标',))),
     (('Bifurcate', 'Bifurcate'), ('2 Metering', '2 计量'), (('One record a minute,', 'kept until delivered.'), ('每分钟记一条，', '送达之前不会丢。')),
      ('7,200 core-s', '7,200 核秒'), ('2 × 60 s × 60 records', '2 核 × 60 秒 × 60 条'), (('usage', 'events'), ('用量事件',))),
-    (('Your billing service', '你的计费服务'), ('3 Bill', '3 账单'), (('Your price turns records', 'into one bill line.'), ('按你定的单价，', '算成账单上的一行。')),
+    (('Bifurcate, or your own', 'Bifurcate，或你自己的'), ('3 Bill', '3 账单'), (('Your price turns records', 'into one bill line.'), ('按你定的单价，', '算成账单上的一行。')),
      ('$0.40', '¥0.40'), ('2 core-hours × $0.20', '2 核时 × ¥0.20'), (('amount', 'due'), ('应付金额',))),
     (('Your payment provider', '你的收款方'), ('4 Payment', '4 收款'), (('The customer pays you,', 'the way you choose.'), ('客户直接付给你，', '用哪家由你决定。')),
      ('$0.40', '¥0.40'), ('never passes Bifurcate', '不经过 Bifurcate'), None),
@@ -149,7 +149,7 @@ def flow(lang, upright):
     text = lambda x, y, kind, value, anchor='': f'<text x="{x}" y="{y}" class="{kind}"{anchor}>{html.escape(value)}</text>'
     for i, (owner, step, what, number, how, arrow) in enumerate(STEPS):
         x, y = (2, 2 + i * (h + gap)) if upright else (2 + i * (w + gap), 2)
-        out.append(f'<g{" class=own" if i == 1 else ""}><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14"/>'.replace('class=own', 'class="own"'))
+        out.append(f'<g{" class=own" if i in (1, 2) else ""}><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14"/>'.replace('class=own', 'class="own"'))
         left = x + 18
         out.append(text(left, y + 28, 'owner', owner[n]) + text(left, y + 57, 'step', step[n]))
         out.extend(text(left, y + 84 + 20 * k, 'what', row) for k, row in enumerate(what[n]))
@@ -165,8 +165,8 @@ def flow(lang, upright):
             out.extend(text((a + b) // 2, c - 12 - 17 * (len(rows) - 1 - k), 'label', row, ' text-anchor="middle"') for k, row in enumerate(rows))
     kind = 'upright' if upright else 'across'
     return (f'<svg class="steps {kind}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="steps-{kind}"><title id="steps-{kind}">'
-            '[[From usage to payment: your platform is used, Bifurcate meters, your billing service bills, your payment provider collects. || '
-            '从用量到收款：你的平台产生用量，Bifurcate 计量，你的计费服务出账，你的收款方收款。]]</title>' + ''.join(out) + '</svg>')
+            '[[From usage to payment: your platform is used, Bifurcate meters and bills, your payment provider collects. || '
+            '从用量到收款：你的平台产生用量，Bifurcate 计量和出账，你的收款方收款。]]</title>' + ''.join(out) + '</svg>')
 
 
 def openapi(lang):
@@ -176,7 +176,12 @@ def openapi(lang):
     for name, texts in FIELDS.items():
         schema['properties'][name]['description'] = texts[LANGS.index(lang)]
     schema['description'] = pick('[[A measured quantity over a period. || 一段时间内测得的数量。]]', lang)
-    values = {'{{event}}': event, '{{eventId}}': event['eventId'], '{{schema}}': schema, '{{version}}': (SITE / 'version.txt').read_text().strip()}
+    # The bill that the included service makes of the example on the home page.
+    line = {'resourceRef': event['resourceRef'], 'meter': event['meter'], 'periodStart': '2027-01-01T00:00:00Z', 'periodEnd': '2027-01-01T01:00:00Z', 'events': 60,
+            'measured': {'quantity': '7200', 'unit': 'core-second', 'per': '3600'}, 'quantity': '2', 'unit': 'core-hour', 'unitPrice': '0.2', 'amount': '0.40'}
+    bill = {'id': '1', 'issuedAt': '2027-01-01T02:00:00Z', 'tenantRef': event['tenantRef'], 'before': '2027-01-01T01:00:00Z', 'currency': 'CNY', 'lines': [line], 'total': '0.40'}
+    values = {'{{bill}}': bill, '{{draft}}': {k: v for k, v in bill.items() if k not in ('id', 'issuedAt')} | {'unpriced': []},
+              '{{summary}}': {k: v for k, v in bill.items() if k != 'lines'}, '{{event}}': event, '{{eventId}}': event['eventId'], '{{schema}}': schema, '{{version}}': (SITE / 'version.txt').read_text().strip()}
 
     def fill(node):
         if isinstance(node, dict):
@@ -196,9 +201,9 @@ def operations(lang):
                 if method == 'servers' or tag['name'] not in op['tags']:
                     continue
                 stable = op['x-scalar-stability'] == 'stable'
-                where = path if tag['name'] == 'collector' else item['servers'][0]['description'].split('[[')[0]
-                if tag['name'] != 'collector':
-                    where = re.search(r'[\w.]+$', where)[0]
+                where = path
+                if tag['name'] in ('provider', 'quota'):  # You choose the path.
+                    where = re.search(r'[\w.]+$', item['servers'][0]['description'])[0]
                 rows += (f'<tr><td><span class="method{" get" if method == "get" else ""}">{method.upper()}</span> <code>{where}</code></td><td>{op["summary"]}</td>'
                          f'<td>{tag["x-displayName"]}</td><td><span class="pill{"" if stable else " warn"}">' + ('[[Stable || 稳定]]' if stable else '[[May change || 可能变化]]') + '</span></td></tr>')
     return ('<div class="card table-card"><table class="directory api"><thead><tr><th>[[Request || 请求]]</th><th>[[Purpose || 用途]]</th>'
@@ -224,7 +229,7 @@ def page(name, lang):
         'lang': ('en', 'zh-CN')[n], 'short': lang, 'title': title[n], 'description': description[n], 'crumb': crumb[n],
         'url': ORIGIN + href(name, lang), 'url_en': ORIGIN + path, 'url_zh': ORIGIN + '/zh' + path, 'path': href(name, lang),
         'home': href('home', lang), 'install': href('install', lang), 'protocol': href('protocol', lang), 'repo': REPO,
-        'api': href('api', lang), 'flow': flow(lang, False) + flow(lang, True) if name == 'home' else '', 'example': example(),
+        'api': href('api', lang), 'flow': flow(lang, False) + flow(lang, True) if name == 'home' else '', 'example': example(), 'prices': html.escape((SITE.parent / 'examples/prices.json').read_text().strip(), quote=False),
         'operations': operations(lang) if name == 'api' else '',
         'languages': attr(languages), 'links': attr(links),
         'about': f'<script type="application/ld+json">{json.dumps(about, ensure_ascii=False)}</script>\n' if name == 'home' else '',

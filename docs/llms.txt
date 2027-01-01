@@ -1,5 +1,5 @@
 # Bifurcate
-> Prometheus usage collector with an SQLite outbox. Identity, pricing and settlement run separately.
+> Prometheus usage collector with an SQLite outbox. A small billing service turns the events into bill lines at your prices. Identity and payment run separately.
 - [Installation](https://bifurc.org/install/)
 - [中文](https://bifurc.org/zh/)
 - [Sign in with your own OpenID Connect provider](https://bifurc.org/app/)

@@ -23,7 +23,7 @@ fi
 root="$work/root"
 repo="$work/repo"
 mkdir -p "$root"/{DEBIAN,usr/bin,usr/lib/bifurcate} "$repo/pool"
-python3 - "$version" "$wheel" "$root/usr/lib/bifurcate/collector.py" <<'PY'
+python3 - "$version" "$wheel" "$root/usr/lib/bifurcate" <<'PY'
 from email.parser import BytesParser
 from pathlib import Path
 import sys
@@ -34,13 +34,16 @@ with zipfile.ZipFile(source) as wheel:
     meta = BytesParser().parsebytes(wheel.read(f'bifurcate_collector-{version}.dist-info/METADATA'))
     if meta['Name'] != 'bifurcate-collector' or meta['Version'] != version or meta['Requires-Dist']:
         sys.exit('Unexpected wheel name, version or dependencies')
-    Path(dest).write_bytes(wheel.read('bifurcate_collector.py'))
+    for name in ('collector', 'billing'):
+        Path(dest, name + '.py').write_bytes(wheel.read(f'bifurcate_{name}.py'))
 PY
-cat > "$root/usr/bin/bifurcate-collector" <<'END'
+for name in collector billing; do
+    cat > "$root/usr/bin/bifurcate-$name" <<END
 #!/bin/sh
-exec /usr/bin/python3 -I /usr/lib/bifurcate/collector.py "$@"
+exec /usr/bin/python3 -I /usr/lib/bifurcate/$name.py "\$@"
 END
-chmod 0755 "$root/usr/bin/bifurcate-collector"
+    chmod 0755 "$root/usr/bin/bifurcate-$name"
+done
 cat > "$root/DEBIAN/control" <<END
 Package: bifurcate-collector
 Version: $version
@@ -50,8 +53,9 @@ Homepage: https://bifurc.org/
 Section: net
 Priority: optional
 Depends: python3 (>= 3.11)
-Description: Bifurcate usage collector
- Collect Prometheus usage with a persistent SQLite outbox.
+Description: Bifurcate usage collector and billing service
+ Collect Prometheus usage with a persistent SQLite outbox and bill it
+ at your own prices.
 END
 deb="bifurcate-collector_${version}_all.deb"
 dpkg-deb --root-owner-group --build "$root" "$repo/pool/$deb"

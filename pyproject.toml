@@ -4,18 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bifurcate-collector"
-version = "0.6.0"
-description = "Prometheus usage metering with a durable SQLite outbox"
+version = "0.7.0"
+description = "Prometheus usage metering with a durable SQLite outbox, and bills at your prices"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 [project.scripts]
 bifurcate-collector = "bifurcate_collector:main"
+bifurcate-billing = "bifurcate_billing:main"
 [project.urls]
 Homepage = "https://bifurc.org/"
 Repository = "https://github.com/biziops/bifurcate"
 [tool.setuptools]
-py-modules = ["bifurcate_collector"]
+py-modules = ["bifurcate_collector", "bifurcate_billing"]
 packages = ["bifurcate_provider"]
 
 [tool.setuptools.package-data]

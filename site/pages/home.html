@@ -28,27 +28,29 @@
 </div>
 </div>
 
-<h2>[[What both sides agree on || 双方的约定]]</h2>
+<h2>[[Why the numbers hold || 数字为什么可靠]]</h2>
 <div class="card table-card"><table class="directory">
 <thead><tr><th>[[Rule || 约定]]</th><th>[[What it means || 含义]]</th></tr></thead>
 <tbody>
 <tr><td><b>[[Counted once || 只计一次]]</b></td><td>[[Every record has a fixed eventId. Receiving it twice must not bill twice. || 每条记录有固定的 eventId，重复收到也不能重复计费。]]</td></tr>
-<tr><td><b>[[Sent until confirmed || 确认后才算送达]]</b></td><td>[[Records wait on disk, also through a restart, until your billing service names them as accepted. || 记录先存在磁盘上，重启也不会丢，直到你的计费服务确认收到。]]</td></tr>
-<tr><td><b>[[Quantity without a price || 只有数量，没有价格]]</b></td><td>[[The collector delivers what was measured. Price, invoice and payment stay on your side. || 采集器只发送测得的数量。定价、出账和收款都在你这边。]]</td></tr>
+<tr><td><b>[[Sent until confirmed || 确认后才算送达]]</b></td><td>[[Records wait on disk, also through a restart, until the billing service names them as accepted. || 记录先存在磁盘上，重启也不会丢，直到计费服务确认收到。]]</td></tr>
+<tr><td><b>[[An issued bill stays as it is || 出账后不再改变]]</b></td><td>[[New prices apply to later bills. Usage that arrives late goes on the next one. || 改单价只影响以后的账单，迟到的用量进入下一张。]]</td></tr>
+<tr><td><b>[[Quantity without a price || 只有数量，没有价格]]</b></td><td>[[The collector sends what was measured. The billing service applies the prices you wrote down. You can replace it with your own. || 采集器只发送测得的数量，由计费服务按你写的单价计算。计费服务也可以换成你自己的。]]</td></tr>
 </tbody></table></div>
-<p class="note"><a href="{{protocol}}#usage-events">[[Event fields in the protocol || 协议里的事件字段]]</a> · <a href="{{api}}">[[The interface your billing service provides || 计费服务需要提供的接口]]</a></p>
+<p class="note"><a href="{{protocol}}#usage-events">[[Event fields in the protocol || 协议里的事件字段]]</a> · <a href="{{api}}">[[Interfaces of the billing service || 计费服务的接口]]</a> · <a href="{{install}}#billing">[[Make your first bill || 出第一张账单]]</a></p>
 
 <h2>[[What is in the project || 项目里有什么]]</h2>
 <dl class="stats">
 <div><dt>[[Latest release || 最新版本]]</dt><dd><a href="{{repo}}/releases/tag/v{{version}}">v{{version}}</a></dd></div>
 <div><dt>[[License || 许可证]]</dt><dd><a href="{{repo}}/blob/main/LICENSE">Apache-2.0</a></dd></div>
 <div><dt>[[Runs on || 运行环境]]</dt><dd>Python 3.11+</dd></div>
-<div><dt>[[Scope || 职责范围]]</dt><dd>[[Metering and bill records || 计量与账单依据]]</dd><dd class="note">[[Never receives payments || 不收款]]</dd></div>
+<div><dt>[[Scope || 职责范围]]</dt><dd>[[Metering and billing || 计量与账单]]</dd><dd class="note">[[Never receives payments || 不收款]]</dd></div>
 </dl>
 <div class="card table-card"><table class="directory">
 <thead><tr><th>[[Part || 组成部分]]</th><th>[[Interface || 接口]]</th><th>[[Documentation || 文档]]</th><th>[[Status || 状态]]</th></tr></thead>
 <tbody>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="meter"></i><div><b>[[Usage collector || 用量采集器]]</b><code>bifurcate_collector.py</code></div></div></td><td><span class="chip">CLI</span> <span class="chip">OCI</span></td><td><a href="{{install}}">[[Install || 安装]]</a></td><td><span class="pill">v{{version}}</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="doc"></i><div><b>[[Billing service || 计费服务]]</b><code>bifurcate_billing.py</code></div></div></td><td><span class="chip">CLI</span> <span class="chip https">HTTP</span></td><td><a href="{{install}}#billing">[[Make your first bill || 出第一张账单]]</a></td><td><span class="pill warn">[[New in 0.7.0 || 0.7.0 新增]]</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="cluster"></i><div><b>Helm chart</b><code>charts/bifurcate</code></div></div></td><td><span class="chip">Helm</span></td><td><a href="{{install}}#helm">[[Install on Kubernetes || 在 Kubernetes 上安装]]</a></td><td><span class="pill">v{{version}}</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="pulse"></i><div><b>[[Collector monitoring || 采集器监控]]</b><code>observability</code></div></div></td><td><span class="chip">Prometheus</span> <span class="chip">OpenTelemetry</span></td><td><a href="{{install}}#monitoring">[[Scrape health metrics || 抓取健康指标]]</a></td><td><span class="pill">v{{version}}</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="key"></i><div><b>[[Sign in with your own provider || 用自己的身份服务登录]]</b><code>docs/app</code></div></div></td><td><span class="chip https">OpenID Connect</span></td><td><a href="/app/?lang={{short}}">[[Open the sign-in page || 打开登录页]]</a></td><td><span class="pill">[[Live || 已上线]]</span></td></tr>
