@@ -205,8 +205,10 @@ try {
     assert.equal(page.url(), app);
   }));
   await check('preset button', () => open(async (page) => {
+    await page.goto(app + '?lang=zh');
     await page.locator('[data-presets] button').click();
     assert.equal(await name(page), 'Ada of bzops.net');
+    assert.equal(await page.locator('[data-sign-out]').textContent(), '退出本页');
     assert.equal(await page.locator('[data-issuer]').textContent(), 'https://bzops.net');
   }));
   await check('unreachable provider', () => open(async (page) => {

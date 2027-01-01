@@ -174,7 +174,10 @@ async function loadApplications(account) {
 }
 
 // --- page ---
-let lang = new URLSearchParams(location.search).get('lang') || stored(LANG) || navigator.language;
+const chosen = new URLSearchParams(location.search).get('lang');
+// Remembered, so that the page is in the same language after the trip to the provider.
+if (chosen) store(LANG, chosen);
+let lang = chosen || stored(LANG) || navigator.language;
 let account = null, apps = null, error = '', busy = '';
 const t = key => texts[lang][key];
 
