@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://brand-assets.re8ch.com; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; form-action 'self'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in | Bifurcate</title><meta name="robots" content="noindex">
+<link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
+<link rel="stylesheet" href="/app/app.css"><script type="module" src="/app/app.js"></script>
+</head><body>
+<header><a href="/" data-home>Bifurcate</a><button type="button" data-lang></button></header>
+<main>
+<noscript>JavaScript is required to sign in. 登录需要启用 JavaScript。</noscript>
+<p role="alert" hidden></p>
+<p data-busy role="status" hidden></p>
+<section data-view="sign-in" hidden>
+  <h1 data-t="title"></h1><p data-t="intro"></p>
+  <div data-presets></div>
+  <form>
+    <label><span data-t="issuer"></span>
+      <input name="issuer" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://id.example.org" required></label>
+    <details><summary data-t="advanced"></summary>
+      <label><span data-t="clientId"></span>
+        <input name="client" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p data-t="clientHelp"></p><p><code data-redirect></code></p>
+    </details>
+    <button class="primary" data-t="submit"></button>
+    <button type="button" data-forget data-t="forget" hidden></button>
+  </form>
+  <p class="note"><span data-t="privacy"></span> <a data-protocol data-t="protocol"></a></p>
+</section>
+<section data-view="account" hidden>
+  <h1 data-name></h1>
+  <dl><dt data-t="provider"></dt><dd data-issuer></dd><dt data-t="subject"></dt><dd data-subject></dd></dl>
+  <button type="button" data-sign-out data-t="signOut"></button>
+  <h2 data-t="apps"></h2><p data-apps-note hidden></p><ul data-apps></ul>
+</section>
+</main></body></html>

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bifurc.org/protocol/usage-event.schema.json",
+  "title": "Bifurcate usage event (draft v0)",
+  "description": "A measured quantity over a period. Receivers ignore properties they do not know.",
+  "type": "object",
+  "required": ["eventId", "resourceRef", "meter", "quantity", "unit", "periodStart", "periodEnd"],
+  "properties": {
+    "schemaVersion": {"type": "string", "description": "Collector 0.6.0 sends usage.re8ch.com/v1."},
+    "eventId": {"type": "string", "minLength": 1, "description": "Same ID, same content. A receiver counts it once."},
+    "tenantRef": {"type": "string", "description": "Who used it, as the provider names its tenants."},
+    "resourceRef": {"type": "string", "minLength": 1, "description": "What was used. Equals the application id in an application list."},
+    "serviceClass": {"type": "string"},
+    "regionRef": {"type": "string"},
+    "meter": {"type": "string", "minLength": 1},
+    "quantity": {"type": "number", "minimum": 0},
+    "unit": {"type": "string", "minLength": 1},
+    "periodStart": {"type": "string", "format": "date-time"},
+    "periodEnd": {"type": "string", "format": "date-time"},
+    "observedAt": {"type": "string", "format": "date-time"},
+    "sourceOperationId": {"type": "string"},
+    "dimensions": {"type": "object"},
+    "pricingApplied": {"type": "boolean"},
+    "accountingPosted": {"type": "boolean"},
+    "cost": {"type": "number", "description": "Only when pricingApplied is true. An amount to bill, not a payment."},
+    "currency": {"type": "string"}
+  }
+}

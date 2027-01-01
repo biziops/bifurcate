@@ -16,6 +16,9 @@ Origin: [biziops/identity-gitops](https://github.com/biziops/identity-gitops/tre
 [Provider authorization and measurement](formal/README.md) covers the optional
 Python interface for services using existing Bifurcate subscriptions.
 
+[Provider protocol](docs/protocol/v0.md): sign in at [bifurc.org/app](https://bifurc.org/app/)
+with any OpenID Connect provider that follows it, and the usage event format.
+
 ### Optional Ledger runtime observations
 
 The default configuration does not start a Ledger worker. Enable this only
