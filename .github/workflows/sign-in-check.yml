@@ -1,0 +1,26 @@
+name: Sign-in page
+on:
+  pull_request:
+    paths: ['docs/app/**', 'docs/protocol/**', 'tests/**', '.github/workflows/sign-in-check.yml']
+  push:
+    branches: [main]
+    paths: ['docs/app/**', 'tests/idp/**']
+permissions: {contents: read}
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: npm ci --ignore-scripts
+        working-directory: tests/idp
+      - run: npm test
+        working-directory: tests/idp
+      - name: Vendored library matches the published package
+        run: >-
+          diff <(grep -v '^//# sourceMappingURL' tests/idp/node_modules/oauth4webapi/build/index.js)
+          docs/app/vendor/oauth4webapi-3.8.9.js
+      - run: bash .github/owner/ci.sh

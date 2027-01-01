@@ -1,0 +1,1 @@
+{"name":"bifurcate-idp-test","private":true,"type":"module","scripts":{"test":"node sign-in.mjs"},"devDependencies":{"oauth4webapi":"3.8.9","oidc-provider":"9.16.4","playwright-core":"1.63.0"}}

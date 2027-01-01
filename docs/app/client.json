@@ -1,0 +1,10 @@
+{
+  "client_id": "https://bifurc.org/app/client.json",
+  "client_name": "Bifurcate",
+  "client_uri": "https://bifurc.org/",
+  "redirect_uris": ["https://bifurc.org/app/"],
+  "grant_types": ["authorization_code"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "openid profile bifurcate.read"
+}
