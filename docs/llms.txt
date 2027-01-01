@@ -4,6 +4,7 @@
 - [中文](https://bifurc.org/zh/)
 - [Sign in with your own OpenID Connect provider](https://bifurc.org/app/)
 - [Provider protocol, draft](https://bifurc.org/protocol/v0.md)
+- [API reference, OpenAPI 3.1](https://bifurc.org/docs/api/openapi.json)
 - [Source](https://github.com/biziops/bifurcate)
 - [Verified packages](https://github.com/biziops/bifurcate/releases)
 - [Billing and metering APIs](https://biziops.github.io/identity-gitops/api/)

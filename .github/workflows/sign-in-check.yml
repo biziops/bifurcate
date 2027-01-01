@@ -23,4 +23,10 @@ jobs:
         run: >-
           diff <(grep -v '^//# sourceMappingURL' tests/idp/node_modules/oauth4webapi/build/index.js)
           docs/app/vendor/oauth4webapi-3.8.9.js
+      - name: Vendored API reference matches the published package
+        run: |
+          cd "$RUNNER_TEMP"
+          npm pack --silent @scalar/api-reference@1.87.0
+          tar xzf scalar-api-reference-1.87.0.tgz package/dist/browser/standalone.js
+          cmp package/dist/browser/standalone.js "$GITHUB_WORKSPACE/docs/docs/api/vendor/scalar-1.87.0.js"
       - run: bash .github/owner/ci.sh

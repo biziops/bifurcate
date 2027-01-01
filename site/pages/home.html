@@ -1,35 +1,50 @@
 <section class="hero wrap glass">
 <div class="hero-text">
 <nav class="crumbs" aria-label="[[Breadcrumb || 位置]]"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="{{home}}">Bifurcate</a><i>/</i><span aria-current="page">{{crumb}}</span></nav>
-<h1>[[Meter usage. Keep the evidence. || 计量每次用量，保留每笔依据。]]</h1>
+<h1>[[From resource usage to a bill you can check || 把资源用量变成能核对的账单]]</h1>
 <p>{{description}}</p>
 </div>
 <div class="hero-tools">
 <a class="button primary" href="{{install}}">[[Install collector || 安装采集器]]</a>
+<a class="button" href="{{api}}">[[API reference || 接口文档]]</a>
 <a class="button" href="{{repo}}">GitHub ↗</a>
 <a class="text-button" href="https://re8ch.com/inquire?site=bifurc.org&amp;page={{path}}">[[Contact sales || 产品咨询]]</a>
 </div>
 </section>
 <main class="wrap glass">
+
+<h2>[[How an hour of usage becomes a bill || 一小时的用量怎么变成账单]]</h2>
+<figure class="steps-figure">{{flow}}<figcaption class="note">[[Example. The price of $0.20 per core-hour is made up; you set your own. 7,200 core-seconds are 2 core-hours. || 示例。每核时 ¥0.20 是假设的单价，实际由你决定。7,200 核秒等于 2 核时。]]</figcaption></figure>
+
+<h2>[[Check the bill line || 核对这一行账单]]</h2>
+<div class="proof">
+<div class="card">
+<h3>[[On the bill || 账单上写的]]</h3>
+<dl class="line"><div><dt>[[Customer || 客户]]</dt><dd>customer-a</dd></div><div><dt>[[Resource || 资源]]</dt><dd>notes-production</dd></div><div><dt>[[Period (UTC) || 时段（UTC）]]</dt><dd>2027-01-01 00:00–01:00</dd></div><div><dt>[[Quantity || 数量]]</dt><dd>[[2 core-hours || 2 核时]]</dd></div><div><dt>[[Unit price || 单价]]</dt><dd>[[$0.20 || ¥0.20]]</dd></div><div class="total"><dt>[[Amount due || 应付]]</dt><dd>[[$0.40 || ¥0.40]]</dd></div></dl>
+</div>
+<div class="card">
+<h3>[[One of the 60 records behind it || 背后 60 条记录中的一条]]</h3>
+<pre><code>{{example}}</code></pre>
+</div>
+</div>
+
+<h2>[[What both sides agree on || 双方的约定]]</h2>
+<div class="card table-card"><table class="directory">
+<thead><tr><th>[[Rule || 约定]]</th><th>[[What it means || 含义]]</th></tr></thead>
+<tbody>
+<tr><td><b>[[Counted once || 只计一次]]</b></td><td>[[Every record has a fixed eventId. Receiving it twice must not bill twice. || 每条记录有固定的 eventId，重复收到也不能重复计费。]]</td></tr>
+<tr><td><b>[[Sent until confirmed || 确认后才算送达]]</b></td><td>[[Records wait on disk, also through a restart, until your billing service names them as accepted. || 记录先存在磁盘上，重启也不会丢，直到你的计费服务确认收到。]]</td></tr>
+<tr><td><b>[[Quantity without a price || 只有数量，没有价格]]</b></td><td>[[The collector delivers what was measured. Price, invoice and payment stay on your side. || 采集器只发送测得的数量。定价、出账和收款都在你这边。]]</td></tr>
+</tbody></table></div>
+<p class="note"><a href="{{protocol}}#usage-events">[[Event fields in the protocol || 协议里的事件字段]]</a> · <a href="{{api}}">[[The interface your billing service provides || 计费服务需要提供的接口]]</a></p>
+
+<h2>[[What is in the project || 项目里有什么]]</h2>
 <dl class="stats">
 <div><dt>[[Latest release || 最新版本]]</dt><dd><a href="{{repo}}/releases/tag/v{{version}}">v{{version}}</a></dd></div>
 <div><dt>[[License || 许可证]]</dt><dd><a href="{{repo}}/blob/main/LICENSE">Apache-2.0</a></dd></div>
 <div><dt>[[Runs on || 运行环境]]</dt><dd>Python 3.11+</dd></div>
-<div><dt>[[Scope || 职责范围]]</dt><dd>[[Metering and billing || 计量与账单]]</dd><dd class="note">[[Never receives payments || 不收款]]</dd></div>
+<div><dt>[[Scope || 职责范围]]</dt><dd>[[Metering and bill records || 计量与账单依据]]</dd><dd class="note">[[Never receives payments || 不收款]]</dd></div>
 </dl>
-
-<h2>[[How usage flows || 用量怎么流转]]</h2>
-<div class="card flow">
-<div class="flow-source"><small>[[Source || 来源]]</small><strong>Prometheus</strong><p>[[Samples are read on a schedule. Measured quantities stay separate from pricing. || 定时读取指标。实际用量独立记录，与定价分开。]]</p></div>
-<div class="flow-hub"><small>[[Collector || 采集器]]</small><strong>[[SQLite outbox || SQLite 待发队列]]</strong><p>[[Pending events survive a restart. A repeated event ID with different data raises a conflict. || 待发送事件在重启后仍然保留。同一事件 ID 携带不同内容时报告冲突。]]</p></div>
-<ul class="flow-branches">
-<li><div><b>[[Usage events || 用量事件]]</b><span class="chip https">HTTPS POST</span></div><small>[[To your billing API, which handles credits and settlement || 发往你的计费接口，由它负责记账与结算]]</small></li>
-<li><div><b>[[Quota observations || 配额观测]]</b><span class="chip https">HTTPS POST</span></div><small>[[Kubernetes quotas, delivered through a separate channel || Kubernetes 配额，走单独的投递通道]]</small></li>
-<li><div><b>[[Health gauges || 健康指标]]</b><span class="chip">/metrics/health</span></div><small>[[For your own monitoring, without tenant details || 供你自己的监控抓取，不含租户明细]]</small></li>
-</ul>
-</div>
-
-<h2>[[What is in the project || 项目里有什么]]</h2>
 <div class="card table-card"><table class="directory">
 <thead><tr><th>[[Part || 组成部分]]</th><th>[[Interface || 接口]]</th><th>[[Documentation || 文档]]</th><th>[[Status || 状态]]</th></tr></thead>
 <tbody>
@@ -39,6 +54,7 @@
 <tr><td><div class="svc"><i class="svc-icon" data-icon="key"></i><div><b>[[Sign in with your own provider || 用自己的身份服务登录]]</b><code>docs/app</code></div></div></td><td><span class="chip https">OpenID Connect</span></td><td><a href="/app/?lang={{short}}">[[Open the sign-in page || 打开登录页]]</a></td><td><span class="pill">[[Live || 已上线]]</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="doc"></i><div><b>[[Provider protocol || 身份服务接入协议]]</b><code>docs/protocol/v0.md</code></div></div></td><td><span class="chip https">HTTPS</span></td><td><a href="{{protocol}}">[[Read the protocol || 阅读协议]]</a></td><td><span class="pill warn">[[Draft v0 || 草案 v0]]</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="event"></i><div><b>[[Usage event format || 用量事件格式]]</b><code>usage-event.schema.json</code></div></div></td><td><span class="chip">JSON Schema</span></td><td><a href="{{protocol}}#usage-events">[[Fields and example || 字段与示例]]</a></td><td><span class="pill warn">[[Draft v0 || 草案 v0]]</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="doc"></i><div><b>[[API reference || 接口文档]]</b><code>site/openapi.json</code></div></div></td><td><span class="chip">OpenAPI 3.1</span></td><td><a href="{{api}}">[[Browse the interfaces || 查看接口]]</a></td><td><span class="pill warn">[[Partly draft || 部分为草案]]</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="code"></i><div><b>[[Provider library || 提供方代码库]]</b><code>bifurcate_provider</code></div></div></td><td><span class="chip">Python</span></td><td><a href="{{repo}}/blob/main/formal/README.md">[[Authorization and measurement || 授权与计量]] ↗</a></td><td><span class="pill muted">[[Optional || 可选]]</span></td></tr>
 </tbody></table></div>
 

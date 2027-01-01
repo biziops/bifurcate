@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>身份服务接入协议 | Bifurcate</title>
-<meta name="description" content="身份服务要用于登录 bifurc.org、列出应用和提供用量，需要满足哪些要求。">
+<meta name="description" content="身份服务要用于登录 bifurc.org、列出应用和提供用量，需需要满足哪些要求。">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://bifurc.org/zh/protocol/">
 <link rel="alternate" hreflang="en" href="https://bifurc.org/protocol/">
 <link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/protocol/">
 <link rel="alternate" hreflang="x-default" href="https://bifurc.org/protocol/">
 <meta property="og:title" content="身份服务接入协议 | Bifurcate">
-<meta property="og:description" content="身份服务要用于登录 bifurc.org、列出应用和提供用量，需要满足哪些要求。">
+<meta property="og:description" content="身份服务要用于登录 bifurc.org、列出应用和提供用量，需需要满足哪些要求。">
 <meta property="og:url" content="https://bifurc.org/zh/protocol/">
 <meta property="og:type" content="website">
 <link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
 <script src="/boot.js?v=a6ad2aecc4"></script>
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
-<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<link rel="stylesheet" href="/site.css?v=abaed09e86">
 <script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
 <script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
 <script defer src="/site.js?v=1bdd8e6244"></script>
@@ -26,15 +26,16 @@
 <script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
 </head>
 <body>
-<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/zh/" max-width="1160px" glass-opacity="0.4" locale="zh-CN" account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}]" links="[{&quot;label&quot;: &quot;概览&quot;, &quot;href&quot;: &quot;/zh/&quot;}, {&quot;label&quot;: &quot;安装&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}, {&quot;label&quot;: &quot;接入协议&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/zh/" max-width="1160px" glass-opacity="0.4" locale="zh-CN" account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}]" links="[{&quot;label&quot;: &quot;概览&quot;, &quot;href&quot;: &quot;/zh/&quot;}, {&quot;label&quot;: &quot;安装&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}, {&quot;label&quot;: &quot;接入协议&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;接口文档&quot;, &quot;href&quot;: &quot;/zh/docs/api/&quot;}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
 <section class="hero wrap glass">
 <div class="hero-text">
 <nav class="crumbs" aria-label="位置"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/zh/">Bifurcate</a><i>/</i><span aria-current="page">接入协议</span></nav>
 <h1>身份服务接入协议 <span class="pill warn">草案 v0</span></h1>
-<p>身份服务要用于登录 bifurc.org、列出应用和提供用量，需要满足哪些要求。</p>
+<p>身份服务要用于登录 bifurc.org、列出应用和提供用量，需需要满足哪些要求。</p>
 </div>
 <div class="hero-tools">
 <a class="button primary" href="/app/?lang=zh">用你的身份服务试试</a>
+<a class="button" href="/zh/docs/api/">接口文档</a>
 <a class="button" href="https://biziops.github.io/identity-gitops/api/">计费接口 ↗</a>
 </div>
 <nav class="hero-views" aria-label="本页内容"><a href="#endpoints">接口一览</a><a href="#sign-in">登录</a><a href="#applications">应用</a><a href="#usage-events">用量事件</a><a href="#own-copy">自行部署</a></nav>

@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bifurcate | Prometheus 资源用量计量</title>
-<meta name="description" content="从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。">
+<title>Bifurcate | 从资源用量到账单</title>
+<meta name="description" content="Bifurcate 测量每个客户用了多少，把用量记录发给你的计费服务定价出账。钱由你自己的收款方收取。">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://bifurc.org/zh/">
 <link rel="alternate" hreflang="en" href="https://bifurc.org/">
 <link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/">
 <link rel="alternate" hreflang="x-default" href="https://bifurc.org/">
-<meta property="og:title" content="Bifurcate | Prometheus 资源用量计量">
-<meta property="og:description" content="从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。">
+<meta property="og:title" content="Bifurcate | 从资源用量到账单">
+<meta property="og:description" content="Bifurcate 测量每个客户用了多少，把用量记录发给你的计费服务定价出账。钱由你自己的收款方收取。">
 <meta property="og:url" content="https://bifurc.org/zh/">
 <meta property="og:type" content="website">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["SoftwareApplication", "SoftwareSourceCode"], "name": "Bifurcate Collector", "url": "https://bifurc.org/zh/", "description": "从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。", "applicationCategory": "DeveloperApplication", "operatingSystem": "Python 3.11+", "downloadUrl": "https://github.com/biziops/bifurcate/releases", "codeRepository": "https://github.com/biziops/bifurcate"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["SoftwareApplication", "SoftwareSourceCode"], "name": "Bifurcate Collector", "url": "https://bifurc.org/zh/", "description": "Bifurcate 测量每个客户用了多少，把用量记录发给你的计费服务定价出账。钱由你自己的收款方收取。", "applicationCategory": "DeveloperApplication", "operatingSystem": "Python 3.11+", "downloadUrl": "https://github.com/biziops/bifurcate/releases", "codeRepository": "https://github.com/biziops/bifurcate"}</script>
 <link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
 <script src="/boot.js?v=a6ad2aecc4"></script>
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
-<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<link rel="stylesheet" href="/site.css?v=abaed09e86">
 <script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
 <script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
 <script defer src="/site.js?v=1bdd8e6244"></script>
@@ -27,39 +27,64 @@
 <script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
 </head>
 <body>
-<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/zh/" max-width="1160px" glass-opacity="0.4" locale="zh-CN" account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/&quot;}]" links="[{&quot;label&quot;: &quot;概览&quot;, &quot;href&quot;: &quot;/zh/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;安装&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}, {&quot;label&quot;: &quot;接入协议&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/zh/" max-width="1160px" glass-opacity="0.4" locale="zh-CN" account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/&quot;}]" links="[{&quot;label&quot;: &quot;概览&quot;, &quot;href&quot;: &quot;/zh/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;安装&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}, {&quot;label&quot;: &quot;接入协议&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}, {&quot;label&quot;: &quot;接口文档&quot;, &quot;href&quot;: &quot;/zh/docs/api/&quot;}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
 <section class="hero wrap glass">
 <div class="hero-text">
 <nav class="crumbs" aria-label="位置"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/zh/">Bifurcate</a><i>/</i><span aria-current="page">概览</span></nav>
-<h1>计量每次用量，保留每笔依据。</h1>
-<p>从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。</p>
+<h1>把资源用量变成能核对的账单</h1>
+<p>Bifurcate 测量每个客户用了多少，把用量记录发给你的计费服务定价出账。钱由你自己的收款方收取。</p>
 </div>
 <div class="hero-tools">
 <a class="button primary" href="/zh/install/">安装采集器</a>
+<a class="button" href="/zh/docs/api/">接口文档</a>
 <a class="button" href="https://github.com/biziops/bifurcate">GitHub ↗</a>
 <a class="text-button" href="https://re8ch.com/inquire?site=bifurc.org&amp;page=/zh/">产品咨询</a>
 </div>
 </section>
 <main class="wrap glass">
+
+<h2>一小时的用量怎么变成账单</h2>
+<figure class="steps-figure"><svg class="steps across" viewBox="0 0 1113 216" role="img" aria-labelledby="steps-across"><title id="steps-across">从用量到收款：你的平台产生用量，Bifurcate 计量，你的计费服务出账，你的收款方收款。</title><g><rect x="2" y="2" width="212" height="212" rx="14"/><text x="20" y="30" class="owner">你的平台</text><text x="20" y="59" class="step">1 用量</text><text x="20" y="86" class="what">客户的应用</text><text x="20" y="106" class="what">预留了 CPU。</text><path class="rule" d="M20 124H196"/><text x="20" y="164" class="number">2 核</text><text x="20" y="190" class="how">占用 1 小时</text></g><path class="arrow" d="M222 108H293M286 102L293 108L286 114"/><text x="257" y="96" class="label" text-anchor="middle">读取指标</text><g class="own"><rect x="301" y="2" width="212" height="212" rx="14"/><text x="319" y="30" class="owner">Bifurcate</text><text x="319" y="59" class="step">2 计量</text><text x="319" y="86" class="what">每分钟记一条，</text><text x="319" y="106" class="what">送达之前不会丢。</text><path class="rule" d="M319 124H495"/><text x="319" y="164" class="number">7,200 核秒</text><text x="319" y="190" class="how">2 核 × 60 秒 × 60 条</text></g><path class="arrow" d="M521 108H592M585 102L592 108L585 114"/><text x="556" y="96" class="label" text-anchor="middle">用量事件</text><g><rect x="600" y="2" width="212" height="212" rx="14"/><text x="618" y="30" class="owner">你的计费服务</text><text x="618" y="59" class="step">3 账单</text><text x="618" y="86" class="what">按你定的单价，</text><text x="618" y="106" class="what">算成账单上的一行。</text><path class="rule" d="M618 124H794"/><text x="618" y="164" class="number">¥0.40</text><text x="618" y="190" class="how">2 核时 × ¥0.20</text></g><path class="arrow" d="M820 108H891M884 102L891 108L884 114"/><text x="855" y="96" class="label" text-anchor="middle">应付金额</text><g><rect x="899" y="2" width="212" height="212" rx="14"/><text x="917" y="30" class="owner">你的收款方</text><text x="917" y="59" class="step">4 收款</text><text x="917" y="86" class="what">客户直接付给你，</text><text x="917" y="106" class="what">用哪家由你决定。</text><path class="rule" d="M917 124H1093"/><text x="917" y="164" class="number">¥0.40</text><text x="917" y="190" class="how">不经过 Bifurcate</text></g></svg><svg class="steps upright" viewBox="0 0 304 1006" role="img" aria-labelledby="steps-upright"><title id="steps-upright">从用量到收款：你的平台产生用量，Bifurcate 计量，你的计费服务出账，你的收款方收款。</title><g><rect x="2" y="2" width="300" height="210" rx="14"/><text x="20" y="30" class="owner">你的平台</text><text x="20" y="59" class="step">1 用量</text><text x="20" y="86" class="what">客户的应用</text><text x="20" y="106" class="what">预留了 CPU。</text><path class="rule" d="M20 124H284"/><text x="20" y="164" class="number">2 核</text><text x="20" y="190" class="how">占用 1 小时</text></g><path class="arrow" d="M32 218V260M26 253L32 260L38 253"/><text x="50" y="244" class="label">读取指标</text><g class="own"><rect x="2" y="266" width="300" height="210" rx="14"/><text x="20" y="294" class="owner">Bifurcate</text><text x="20" y="323" class="step">2 计量</text><text x="20" y="350" class="what">每分钟记一条，</text><text x="20" y="370" class="what">送达之前不会丢。</text><path class="rule" d="M20 388H284"/><text x="20" y="428" class="number">7,200 核秒</text><text x="20" y="454" class="how">2 核 × 60 秒 × 60 条</text></g><path class="arrow" d="M32 482V524M26 517L32 524L38 517"/><text x="50" y="508" class="label">用量事件</text><g><rect x="2" y="530" width="300" height="210" rx="14"/><text x="20" y="558" class="owner">你的计费服务</text><text x="20" y="587" class="step">3 账单</text><text x="20" y="614" class="what">按你定的单价，</text><text x="20" y="634" class="what">算成账单上的一行。</text><path class="rule" d="M20 652H284"/><text x="20" y="692" class="number">¥0.40</text><text x="20" y="718" class="how">2 核时 × ¥0.20</text></g><path class="arrow" d="M32 746V788M26 781L32 788L38 781"/><text x="50" y="772" class="label">应付金额</text><g><rect x="2" y="794" width="300" height="210" rx="14"/><text x="20" y="822" class="owner">你的收款方</text><text x="20" y="851" class="step">4 收款</text><text x="20" y="878" class="what">客户直接付给你，</text><text x="20" y="898" class="what">用哪家由你决定。</text><path class="rule" d="M20 916H284"/><text x="20" y="956" class="number">¥0.40</text><text x="20" y="982" class="how">不经过 Bifurcate</text></g></svg><figcaption class="note">示例。每核时 ¥0.20 是假设的单价，实际由你决定。7,200 核秒等于 2 核时。</figcaption></figure>
+
+<h2>核对这一行账单</h2>
+<div class="proof">
+<div class="card">
+<h3>账单上写的</h3>
+<dl class="line"><div><dt>客户</dt><dd>customer-a</dd></div><div><dt>资源</dt><dd>notes-production</dd></div><div><dt>时段（UTC）</dt><dd>2027-01-01 00:00–01:00</dd></div><div><dt>数量</dt><dd>2 核时</dd></div><div><dt>单价</dt><dd>¥0.20</dd></div><div class="total"><dt>应付</dt><dd>¥0.40</dd></div></dl>
+</div>
+<div class="card">
+<h3>背后 60 条记录中的一条</h3>
+<pre><code>{
+  "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+  "tenantRef": "customer-a",
+  "resourceRef": "notes-production",
+  "meter": "occupancy.tenant-namespace-cpu-request",
+  "quantity": 120,
+  "unit": "core-second",
+  "periodStart": "2027-01-01T00:00:00Z",
+  "periodEnd": "2027-01-01T00:01:00Z",
+  "pricingApplied": false
+}</code></pre>
+</div>
+</div>
+
+<h2>双方的约定</h2>
+<div class="card table-card"><table class="directory">
+<thead><tr><th>约定</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td><b>只计一次</b></td><td>每条记录有固定的 eventId，重复收到也不能重复计费。</td></tr>
+<tr><td><b>确认后才算送达</b></td><td>记录先存在磁盘上，重启也不会丢，直到你的计费服务确认收到。</td></tr>
+<tr><td><b>只有数量，没有价格</b></td><td>采集器只发送测得的数量。定价、出账和收款都在你这边。</td></tr>
+</tbody></table></div>
+<p class="note"><a href="/zh/protocol/#usage-events">协议里的事件字段</a> · <a href="/zh/docs/api/">计费服务需要提供的接口</a></p>
+
+<h2>项目里有什么</h2>
 <dl class="stats">
 <div><dt>最新版本</dt><dd><a href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">v0.6.0</a></dd></div>
 <div><dt>许可证</dt><dd><a href="https://github.com/biziops/bifurcate/blob/main/LICENSE">Apache-2.0</a></dd></div>
 <div><dt>运行环境</dt><dd>Python 3.11+</dd></div>
-<div><dt>职责范围</dt><dd>计量与账单</dd><dd class="note">不收款</dd></div>
+<div><dt>职责范围</dt><dd>计量与账单依据</dd><dd class="note">不收款</dd></div>
 </dl>
-
-<h2>用量怎么流转</h2>
-<div class="card flow">
-<div class="flow-source"><small>来源</small><strong>Prometheus</strong><p>定时读取指标。实际用量独立记录，与定价分开。</p></div>
-<div class="flow-hub"><small>采集器</small><strong>SQLite 待发队列</strong><p>待发送事件在重启后仍然保留。同一事件 ID 携带不同内容时报告冲突。</p></div>
-<ul class="flow-branches">
-<li><div><b>用量事件</b><span class="chip https">HTTPS POST</span></div><small>发往你的计费接口，由它负责记账与结算</small></li>
-<li><div><b>配额观测</b><span class="chip https">HTTPS POST</span></div><small>Kubernetes 配额，走单独的投递通道</small></li>
-<li><div><b>健康指标</b><span class="chip">/metrics/health</span></div><small>供你自己的监控抓取，不含租户明细</small></li>
-</ul>
-</div>
-
-<h2>项目里有什么</h2>
 <div class="card table-card"><table class="directory">
 <thead><tr><th>组成部分</th><th>接口</th><th>文档</th><th>状态</th></tr></thead>
 <tbody>
@@ -69,6 +94,7 @@
 <tr><td><div class="svc"><i class="svc-icon" data-icon="key"></i><div><b>用自己的身份服务登录</b><code>docs/app</code></div></div></td><td><span class="chip https">OpenID Connect</span></td><td><a href="/app/?lang=zh">打开登录页</a></td><td><span class="pill">已上线</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="doc"></i><div><b>身份服务接入协议</b><code>docs/protocol/v0.md</code></div></div></td><td><span class="chip https">HTTPS</span></td><td><a href="/zh/protocol/">阅读协议</a></td><td><span class="pill warn">草案 v0</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="event"></i><div><b>用量事件格式</b><code>usage-event.schema.json</code></div></div></td><td><span class="chip">JSON Schema</span></td><td><a href="/zh/protocol/#usage-events">字段与示例</a></td><td><span class="pill warn">草案 v0</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="doc"></i><div><b>接口文档</b><code>site/openapi.json</code></div></div></td><td><span class="chip">OpenAPI 3.1</span></td><td><a href="/zh/docs/api/">查看接口</a></td><td><span class="pill warn">部分为草案</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="code"></i><div><b>提供方代码库</b><code>bifurcate_provider</code></div></div></td><td><span class="chip">Python</span></td><td><a href="https://github.com/biziops/bifurcate/blob/main/formal/README.md">授权与计量 ↗</a></td><td><span class="pill muted">可选</span></td></tr>
 </tbody></table></div>
 

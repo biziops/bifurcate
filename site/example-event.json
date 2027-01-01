@@ -1,0 +1,23 @@
+{
+  "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+  "tenantRef": "customer-a",
+  "resourceRef": "notes-production",
+  "serviceClass": "compute.workload.v1",
+  "meter": "occupancy.tenant-namespace-cpu-request",
+  "quantity": 120,
+  "unit": "core-second",
+  "periodStart": "2027-01-01T00:00:00Z",
+  "periodEnd": "2027-01-01T00:01:00Z",
+  "regionRef": "meter-source",
+  "sourceOperationId": "birfucate:a96c6e3b512bf07b24f50c4ea8db1a0b",
+  "observedAt": "2027-01-01T00:01:00Z",
+  "schemaVersion": "usage.re8ch.com/v1",
+  "dimensions": {
+    "gauge": 2,
+    "durationSeconds": 60,
+    "resourceType": "namespace-cpu",
+    "purpose": "workload-runtime"
+  },
+  "pricingApplied": false,
+  "accountingPosted": false
+}

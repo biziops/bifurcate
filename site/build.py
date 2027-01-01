@@ -15,15 +15,18 @@ REPO = 'https://github.com/biziops/bifurcate'
 LANGS = ('en', 'zh')
 # name: path, crumb, title, description, source that the page shows
 PAGES = {
-    'home': ('/', ('Overview', '概览'), ('Bifurcate | Prometheus usage metering', 'Bifurcate | Prometheus 资源用量计量'),
-             ('Collect usage and Kubernetes quota observations from Prometheus. Queue events in SQLite and deliver them to your configured billing API.',
-              '从 Prometheus 采集资源用量与 Kubernetes 配额，通过 SQLite 持久化事件，再发送至配置的计费接口。')),
+    'home': ('/', ('Overview', '概览'), ('Bifurcate | From resource usage to a bill', 'Bifurcate | 从资源用量到账单'),
+             ('Bifurcate measures what each customer used and sends usage records to your billing service, which prices them. Your own payment provider collects the money.',
+              'Bifurcate 测量每个客户用了多少，把用量记录发给你的计费服务定价出账。钱由你自己的收款方收取。')),
     'install': ('/install/', ('Install', '安装'), ('Install | Bifurcate', '安装 | Bifurcate'),
                 ('Verify and install the Bifurcate collector from a signed wheel, Homebrew, APT or Helm.',
                  '用已验签的 wheel、Homebrew、APT 或 Helm 安装 Bifurcate 采集器。')),
     'protocol': ('/protocol/', ('Protocol', '接入协议'), ('Provider protocol | Bifurcate', '身份服务接入协议 | Bifurcate'),
                  ('What an identity provider must support to sign people in at bifurc.org, list their applications and report usage.',
-                  '身份服务要用于登录 bifurc.org、列出应用和提供用量，需要满足哪些要求。')),
+                  '身份服务要用于登录 bifurc.org、列出应用和提供用量，需需要满足哪些要求。')),
+    'api': ('/docs/api/', ('API', '接口文档'), ('API reference | Bifurcate', '接口文档 | Bifurcate'),
+            ('What the collector serves, what it sends to your billing service, and what an identity provider may offer.',
+             '采集器提供哪些接口，会向你的计费服务发送什么，身份服务可以提供什么。')),
 }
 # The schema is English only. A field missing here stops the build.
 FIELDS = {
@@ -46,6 +49,18 @@ FIELDS = {
     'cost': ('Only when pricingApplied is true. An amount to bill, not a payment.', '仅当 pricingApplied 为 true。这是应计金额，不是收款。'),
     'currency': ('Currency of the cost.', '金额的币种。'),
 }
+# From usage to payment, with one set of numbers all the way. tests/test_site.py checks them against the collector.
+# owner, step, what happens, the number, how it comes about; then the label of the arrow to the next step
+STEPS = (
+    (('Your platform', '你的平台'), ('1 Usage', '1 用量'), (('A customer reserves', 'CPU for an app.'), ('客户的应用', '预留了 CPU。')),
+     ('2 cores', '2 核'), ('held for 1 hour', '占用 1 小时'), (('metrics',), ('读取指标',))),
+    (('Bifurcate', 'Bifurcate'), ('2 Metering', '2 计量'), (('One record a minute,', 'kept until delivered.'), ('每分钟记一条，', '送达之前不会丢。')),
+     ('7,200 core-s', '7,200 核秒'), ('2 × 60 s × 60 records', '2 核 × 60 秒 × 60 条'), (('usage', 'events'), ('用量事件',))),
+    (('Your billing service', '你的计费服务'), ('3 Bill', '3 账单'), (('Your price turns records', 'into one bill line.'), ('按你定的单价，', '算成账单上的一行。')),
+     ('$0.40', '¥0.40'), ('2 core-hours × $0.20', '2 核时 × ¥0.20'), (('amount', 'due'), ('应付金额',))),
+    (('Your payment provider', '你的收款方'), ('4 Payment', '4 收款'), (('The customer pays you,', 'the way you choose.'), ('客户直接付给你，', '用哪家由你决定。')),
+     ('$0.40', '¥0.40'), ('never passes Bifurcate', '不经过 Bifurcate'), None),
+)
 SECTIONS = ('sign-in', 'applications', 'usage-events', 'own-copy')  # one per "## " heading
 
 
@@ -126,6 +141,75 @@ def spec(lang):
     return '\n'.join(p for p in parts if not re.fullmatch(r'<p><a href="(/zh)?/protocol/">[^<]*</a></p>', p))
 
 
+def flow(lang, upright):
+    """STEPS as a drawing: side by side, or one below the other for narrow screens."""
+    n, out = LANGS.index(lang), []
+    w, h, gap = (300, 210, 54) if upright else (212, 212, 87)
+    width, height = (w + 4, 4 * h + 3 * gap + 4) if upright else (4 * w + 3 * gap + 4, h + 4)
+    text = lambda x, y, kind, value, anchor='': f'<text x="{x}" y="{y}" class="{kind}"{anchor}>{html.escape(value)}</text>'
+    for i, (owner, step, what, number, how, arrow) in enumerate(STEPS):
+        x, y = (2, 2 + i * (h + gap)) if upright else (2 + i * (w + gap), 2)
+        out.append(f'<g{" class=own" if i == 1 else ""}><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14"/>'.replace('class=own', 'class="own"'))
+        left = x + 18
+        out.append(text(left, y + 28, 'owner', owner[n]) + text(left, y + 57, 'step', step[n]))
+        out.extend(text(left, y + 84 + 20 * k, 'what', row) for k, row in enumerate(what[n]))
+        line = y + 122
+        out.append(f'<path class="rule" d="M{left} {line}H{x + w - 18}"/>' + text(left, line + 40, 'number', number[n]) + text(left, line + 66, 'how', how[n]) + '</g>')
+        if arrow and upright:
+            a, b, c = x + 30, y + h + 6, y + h + gap - 6
+            out.append(f'<path class="arrow" d="M{a} {b}V{c}M{a - 6} {c - 7}L{a} {c}L{a + 6} {c - 7}"/>' + text(a + 18, (b + c) // 2 + 5, 'label', ' '.join(arrow[n])))
+        elif arrow:
+            a, b, c = x + w + 8, x + w + gap - 8, y + h // 2
+            out.append(f'<path class="arrow" d="M{a} {c}H{b}M{b - 7} {c - 6}L{b} {c}L{b - 7} {c + 6}"/>')
+            rows = arrow[n]
+            out.extend(text((a + b) // 2, c - 12 - 17 * (len(rows) - 1 - k), 'label', row, ' text-anchor="middle"') for k, row in enumerate(rows))
+    kind = 'upright' if upright else 'across'
+    return (f'<svg class="steps {kind}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="steps-{kind}"><title id="steps-{kind}">'
+            '[[From usage to payment: your platform is used, Bifurcate meters, your billing service bills, your payment provider collects. || '
+            '从用量到收款：你的平台产生用量，Bifurcate 计量，你的计费服务出账，你的收款方收款。]]</title>' + ''.join(out) + '</svg>')
+
+
+def openapi(lang):
+    event = json.loads((SITE / 'example-event.json').read_text())
+    schema = json.loads((DOCS / 'protocol/usage-event.schema.json').read_text())
+    schema = {k: v for k, v in schema.items() if not k.startswith('$')}
+    for name, texts in FIELDS.items():
+        schema['properties'][name]['description'] = texts[LANGS.index(lang)]
+    schema['description'] = pick('[[A measured quantity over a period. || 一段时间内测得的数量。]]', lang)
+    values = {'{{event}}': event, '{{eventId}}': event['eventId'], '{{schema}}': schema, '{{version}}': (SITE / 'version.txt').read_text().strip()}
+
+    def fill(node):
+        if isinstance(node, dict):
+            return {k: fill(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [fill(v) for v in node]
+        return values.get(node, pick(node, lang)) if isinstance(node, str) else node
+    return fill(json.loads((SITE / 'openapi.json').read_text()))
+
+
+def operations(lang):
+    """The list shown before the reference, which needs a large script."""
+    doc, rows = openapi(lang), ''
+    for tag in doc['tags']:
+        for path, item in doc['paths'].items():
+            for method, op in item.items():
+                if method == 'servers' or tag['name'] not in op['tags']:
+                    continue
+                stable = op['x-scalar-stability'] == 'stable'
+                where = path if tag['name'] == 'collector' else item['servers'][0]['description'].split('[[')[0]
+                if tag['name'] != 'collector':
+                    where = re.search(r'[\w.]+$', where)[0]
+                rows += (f'<tr><td><span class="method{" get" if method == "get" else ""}">{method.upper()}</span> <code>{where}</code></td><td>{op["summary"]}</td>'
+                         f'<td>{tag["x-displayName"]}</td><td><span class="pill{"" if stable else " warn"}">' + ('[[Stable || 稳定]]' if stable else '[[May change || 可能变化]]') + '</span></td></tr>')
+    return ('<div class="card table-card"><table class="directory api"><thead><tr><th>[[Request || 请求]]</th><th>[[Purpose || 用途]]</th>'
+            f'<th>[[Provided by || 由谁提供]]</th><th>[[Status || 状态]]</th></tr></thead><tbody>{rows}</tbody></table></div>')
+
+
+def example():
+    event = json.loads((SITE / 'example-event.json').read_text())
+    return html.escape(json.dumps({k: event[k] for k in ('eventId', 'tenantRef', 'resourceRef', 'meter', 'quantity', 'unit', 'periodStart', 'periodEnd', 'pricingApplied')}, indent=2), quote=False)
+
+
 def page(name, lang):
     path, crumb, title, description = PAGES[name]
     n = LANGS.index(lang)
@@ -140,6 +224,8 @@ def page(name, lang):
         'lang': ('en', 'zh-CN')[n], 'short': lang, 'title': title[n], 'description': description[n], 'crumb': crumb[n],
         'url': ORIGIN + href(name, lang), 'url_en': ORIGIN + path, 'url_zh': ORIGIN + '/zh' + path, 'path': href(name, lang),
         'home': href('home', lang), 'install': href('install', lang), 'protocol': href('protocol', lang), 'repo': REPO,
+        'api': href('api', lang), 'flow': flow(lang, False) + flow(lang, True) if name == 'home' else '', 'example': example(),
+        'operations': operations(lang) if name == 'api' else '',
         'languages': attr(languages), 'links': attr(links),
         'about': f'<script type="application/ld+json">{json.dumps(about, ensure_ascii=False)}</script>\n' if name == 'home' else '',
         'spec': spec(lang) if name == 'protocol' else '', 'version': (SITE / 'version.txt').read_text().strip(),
@@ -156,13 +242,16 @@ def build():
     for name in PAGES:
         for lang in LANGS:
             out[href(name, lang).lstrip('/') + 'index.html'] = page(name, lang)
+    for lang in LANGS:
+        out[href('api', lang).lstrip('/') + 'openapi.json'] = json.dumps(openapi(lang), ensure_ascii=False, indent=2) + '\n'
     urls = ''.join(f'<url><loc>{ORIGIN}{href(name, lang)}</loc></url>' for name in PAGES for lang in LANGS)
     out['sitemap.xml'] = f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
     out['app/app.js'] = (DOCS / 'app/app.js').read_text()
     out['app/index.html'] = (DOCS / 'app/index.html').read_text()
     # Browsers keep scripts and styles for hours, so each address carries a hash of its content.
     # texts.js comes first: its address is part of app.js.
-    for asset in ('app/texts.js', 'app/app.js', 'app/app.css', 'boot.js', 'site.js', 'site.css'):
+    for asset in ('app/texts.js', 'app/app.js', 'app/app.css', 'boot.js', 'site.js', 'site.css',
+                  'docs/api/reference.js', 'docs/api/openapi.json', 'zh/docs/api/openapi.json'):
         content = out.get(asset) or (DOCS / asset).read_text()
         version = hashlib.sha256(content.encode()).hexdigest()[:10]
         leaf = re.escape(asset.split('/')[-1])
