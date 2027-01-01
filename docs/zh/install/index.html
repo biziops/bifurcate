@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>安装 | Bifurcate</title>
+<meta name="description" content="用已验签的 wheel、Homebrew、APT 或 Helm 安装 Bifurcate 采集器。">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://bifurc.org/zh/install/">
+<link rel="alternate" hreflang="en" href="https://bifurc.org/install/">
+<link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/install/">
+<link rel="alternate" hreflang="x-default" href="https://bifurc.org/install/">
+<meta property="og:title" content="安装 | Bifurcate">
+<meta property="og:description" content="用已验签的 wheel、Homebrew、APT 或 Helm 安装 Bifurcate 采集器。">
+<meta property="og:url" content="https://bifurc.org/zh/install/">
+<meta property="og:type" content="website">
+<link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
+<script src="/boot.js?v=a6ad2aecc4"></script>
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
+<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
+<script defer src="/site.js?v=1bdd8e6244"></script>
+<script defer referrerpolicy="no-referrer" src="https://re8ch.com/cdn/analytics/v1.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
+</head>
+<body>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/zh/" max-width="1160px" glass-opacity="0.4" locale="zh-CN" account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/install/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}]" links="[{&quot;label&quot;: &quot;概览&quot;, &quot;href&quot;: &quot;/zh/&quot;}, {&quot;label&quot;: &quot;安装&quot;, &quot;href&quot;: &quot;/zh/install/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;接入协议&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<section class="hero wrap glass">
+<div class="hero-text">
+<nav class="crumbs" aria-label="位置"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/zh/">Bifurcate</a><i>/</i><span aria-current="page">安装</span></nav>
+<h1>安装采集器</h1>
+<p>采集前请提供私有配置与持久化队列，并限制指标端口的访问范围。</p>
+</div>
+<div class="hero-tools"><a class="button" href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">v0.6.0 ↗</a></div>
+<nav class="hero-views" data-tabs aria-label="安装方式"><a href="#wheel">已验签的 wheel</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#monitoring">监控</a></nav>
+</section>
+<main class="wrap glass">
+<section class="panel" id="wheel">
+<h2>验签与安装</h2>
+<p>需要 Python 3.11+、GitHub CLI 和 uv，请在空目录操作。</p>
+<pre><code>gh release download v0.6.0 -R biziops/bifurcate -p '*.whl'
+gh attestation verify bifurcate_collector-0.6.0-py3-none-any.whl -R biziops/bifurcate
+uv tool install ./bifurcate_collector-0.6.0-py3-none-any.whl
+bifurcate-collector --help</code></pre>
+<p>同一版本还提供由这个 wheel 构建的 Linux amd64 OCI 镜像。 <a href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">版本文件 ↗</a></p>
+</section>
+<section class="panel" id="homebrew">
+<h2>Homebrew</h2>
+<p>macOS / Linux</p>
+<pre><code>brew tap biziops/bifurcate https://github.com/biziops/bifurcate.git
+brew install biziops/bifurcate/bifurcate-collector
+bifurcate-collector --help</code></pre>
+</section>
+<section class="panel" id="apt">
+<h2>APT</h2>
+<p>Debian 12+ 或 Ubuntu 24.04+，需要 curl、GnuPG 和 Python 3.11+。第三行会在信任密钥前核对仓库签名指纹。</p>
+<pre><code>set -eu
+curl -fsSLo bifurcate.gpg https://bifurc.org/apt/bifurcate.gpg
+test "$(gpg --show-keys --with-colons bifurcate.gpg | awk -F: '/^fpr:/{print $10;exit}')" = "8ADB98E8744324FA89EBB29F49A2BAE6CFA9F9DD"
+sudo install -Dm644 bifurcate.gpg /etc/apt/keyrings/bifurcate.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/bifurcate.gpg] https://bifurc.org/apt/ ./' | sudo tee /etc/apt/sources.list.d/bifurcate.list
+sudo apt-get update
+sudo apt-get install bifurcate-collector</code></pre>
+</section>
+<section class="panel" id="helm">
+<h2>Helm</h2>
+<p>Kubernetes / Linux amd64</p>
+<pre><code>helm repo add bifurcate https://bifurc.org/charts
+helm repo update bifurcate
+helm upgrade --install bifurcate bifurcate/bifurcate --namespace metering --create-namespace</code></pre>
+<p>默认只开启健康指标。实际计量需提供私有配置。 <a href="https://github.com/biziops/bifurcate/tree/main/charts/bifurcate">Chart 配置 ↗</a></p>
+</section>
+<section class="panel" id="pypi">
+<h2>PyPI</h2>
+<p><span class="pill warn">尚未发布</span></p>
+<p>PyPI 发布授权待完成，当前请使用已验签的 wheel。 <a href="#wheel">已验签的 wheel</a></p>
+</section>
+<section class="panel" id="monitoring">
+<h2>监控采集器</h2>
+<p>用 Prometheus、VictoriaMetrics 或 OpenTelemetry 通过私有端口 9791 抓取 /metrics/health。租户明细请保留在内网。 <a href="https://github.com/biziops/bifurcate/tree/main/observability">采集配置 ↗</a></p>
+<div class="card table-card"><table class="directory"><thead><tr><th>指标</th><th>含义</th></tr></thead><tbody>
+<tr><td><code>bifurcate_collector_ready</code></td><td>采集循环就绪时为 1，不可用时为 0</td></tr>
+<tr><td><code>bifurcate_outbox_pending_events</code></td><td>最近一次扫描本地队列时的待发事件数</td></tr>
+<tr><td><code>bifurcate_occupancy_pending_events</code></td><td>待发用量行数，包含等待核对的历史行</td></tr>
+<tr><td><code>bifurcate_resource_quota_pending_events</code></td><td>待发的物理资源配额观测数</td></tr>
+</tbody></table></div>
+</section>
+</main>
+<re8ch-footer brand-logo="https://brand-assets.re8ch.com/SVG/logo.svg" active-product="bifurcate" locale="zh-CN" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/install/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}]"></re8ch-footer>
+</body>
+</html>

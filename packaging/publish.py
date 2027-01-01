@@ -1,6 +1,6 @@
 """Materialize release metadata. Never rebuild a wheel in a downstream channel."""
 from pathlib import Path
-import base64, hashlib, json, os, re, subprocess
+import base64, hashlib, json, os, re, subprocess, sys
 
 tag = os.environ['GITHUB_REF_NAME']
 assert re.fullmatch(r'v\d+\.\d+\.\d+',tag)
@@ -32,9 +32,11 @@ formula.write_text(f'''class BifurcateCollector < Formula
   end
 end
 ''')
-for page in [Path('docs/index.html'),Path('docs/zh/index.html'),Path('README.md')]:
+Path('site/version.txt').write_text(v+'\n')
+subprocess.run([sys.executable,'site/build.py'],check=True)
+for page in [Path('README.md')]:
     page.write_text(re.sub(r'(?<=v)\d+\.\d+\.\d+|(?<=collector-)\d+\.\d+\.\d+|(?<=--version )\d+\.\d+\.\d+',v,page.read_text()))
-paths=['docs/apt','docs/charts','Formula','docs/index.html','docs/zh/index.html','README.md']
+paths=['docs','Formula','site/version.txt','README.md']
 subprocess.run(['git','add','--',*paths],check=True)
 changed=subprocess.check_output(['git','diff','--cached','--name-only'],text=True).splitlines()
 if changed:

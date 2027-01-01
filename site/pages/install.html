@@ -1,0 +1,61 @@
+<section class="hero wrap glass">
+<div class="hero-text">
+<nav class="crumbs" aria-label="[[Breadcrumb || 位置]]"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="{{home}}">Bifurcate</a><i>/</i><span aria-current="page">{{crumb}}</span></nav>
+<h1>[[Install the collector || 安装采集器]]</h1>
+<p>[[Supply a private configuration and persistent outbox before collecting. Limit metrics access to trusted clients. || 采集前请提供私有配置与持久化队列，并限制指标端口的访问范围。]]</p>
+</div>
+<div class="hero-tools"><a class="button" href="{{repo}}/releases/tag/v{{version}}">v{{version}} ↗</a></div>
+<nav class="hero-views" data-tabs aria-label="[[Ways to install || 安装方式]]"><a href="#wheel">[[Verified wheel || 已验签的 wheel]]</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#monitoring">[[Monitoring || 监控]]</a></nav>
+</section>
+<main class="wrap glass">
+<section class="panel" id="wheel">
+<h2>[[Verify and install || 验签与安装]]</h2>
+<p>[[Requires Python 3.11+, GitHub CLI and uv. Use a clean directory. || 需要 Python 3.11+、GitHub CLI 和 uv，请在空目录操作。]]</p>
+<pre><code>gh release download v{{version}} -R biziops/bifurcate -p '*.whl'
+gh attestation verify bifurcate_collector-{{version}}-py3-none-any.whl -R biziops/bifurcate
+uv tool install ./bifurcate_collector-{{version}}-py3-none-any.whl
+bifurcate-collector --help</code></pre>
+<p>[[The release also has a Linux amd64 OCI image built from the same wheel. || 同一版本还提供由这个 wheel 构建的 Linux amd64 OCI 镜像。]] <a href="{{repo}}/releases/tag/v{{version}}">[[Release files || 版本文件]] ↗</a></p>
+</section>
+<section class="panel" id="homebrew">
+<h2>Homebrew</h2>
+<p>macOS / Linux</p>
+<pre><code>brew tap biziops/bifurcate https://github.com/biziops/bifurcate.git
+brew install biziops/bifurcate/bifurcate-collector
+bifurcate-collector --help</code></pre>
+</section>
+<section class="panel" id="apt">
+<h2>APT</h2>
+<p>[[Debian 12+ or Ubuntu 24.04+, with curl, GnuPG and Python 3.11+. The third line checks the archive fingerprint before the key is trusted. || Debian 12+ 或 Ubuntu 24.04+，需要 curl、GnuPG 和 Python 3.11+。第三行会在信任密钥前核对仓库签名指纹。]]</p>
+<pre><code>set -eu
+curl -fsSLo bifurcate.gpg https://bifurc.org/apt/bifurcate.gpg
+test "$(gpg --show-keys --with-colons bifurcate.gpg | awk -F: '/^fpr:/{print $10;exit}')" = "8ADB98E8744324FA89EBB29F49A2BAE6CFA9F9DD"
+sudo install -Dm644 bifurcate.gpg /etc/apt/keyrings/bifurcate.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/bifurcate.gpg] https://bifurc.org/apt/ ./' | sudo tee /etc/apt/sources.list.d/bifurcate.list
+sudo apt-get update
+sudo apt-get install bifurcate-collector</code></pre>
+</section>
+<section class="panel" id="helm">
+<h2>Helm</h2>
+<p>Kubernetes / Linux amd64</p>
+<pre><code>helm repo add bifurcate https://bifurc.org/charts
+helm repo update bifurcate
+helm upgrade --install bifurcate bifurcate/bifurcate --namespace metering --create-namespace</code></pre>
+<p>[[By default the chart only exposes health metrics. Supply private configuration to enable collection. || 默认只开启健康指标。实际计量需提供私有配置。]] <a href="{{repo}}/tree/main/charts/bifurcate">[[Chart settings || Chart 配置]] ↗</a></p>
+</section>
+<section class="panel" id="pypi">
+<h2>PyPI</h2>
+<p><span class="pill warn">[[Not published yet || 尚未发布]]</span></p>
+<p>[[Pending PyPI publisher authorization. Use the verified wheel until the package is listed. || PyPI 发布授权待完成，当前请使用已验签的 wheel。]] <a href="#wheel">[[Verified wheel || 已验签的 wheel]]</a></p>
+</section>
+<section class="panel" id="monitoring">
+<h2>[[Monitor the collector || 监控采集器]]</h2>
+<p>[[Scrape /metrics/health on the private collector port 9791 with Prometheus, VictoriaMetrics or OpenTelemetry. Keep detailed tenant metrics private. || 用 Prometheus、VictoriaMetrics 或 OpenTelemetry 通过私有端口 9791 抓取 /metrics/health。租户明细请保留在内网。]] <a href="{{repo}}/tree/main/observability">[[Scrape configurations || 采集配置]] ↗</a></p>
+<div class="card table-card"><table class="directory"><thead><tr><th>[[Gauge || 指标]]</th><th>[[Meaning || 含义]]</th></tr></thead><tbody>
+<tr><td><code>bifurcate_collector_ready</code></td><td>[[1 while the collection loop reports ready, 0 while unavailable || 采集循环就绪时为 1，不可用时为 0]]</td></tr>
+<tr><td><code>bifurcate_outbox_pending_events</code></td><td>[[Pending events at the latest local queue scan || 最近一次扫描本地队列时的待发事件数]]</td></tr>
+<tr><td><code>bifurcate_occupancy_pending_events</code></td><td>[[Pending usage rows, including historical rows awaiting review || 待发用量行数，包含等待核对的历史行]]</td></tr>
+<tr><td><code>bifurcate_resource_quota_pending_events</code></td><td>[[Pending physical resource quota observations || 待发的物理资源配额观测数]]</td></tr>
+</tbody></table></div>
+</section>
+</main>

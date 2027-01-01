@@ -162,11 +162,11 @@ try {
     assert.equal(page.url(), app);
     assert.equal(await page.locator('[data-issuer]').textContent(), 'https://meta.test');
     assert.equal(await page.locator('[data-subject]').textContent(), 'user-1');
-    await page.locator('[data-apps] li').first().waitFor();
-    const rows = await page.locator('[data-apps] li').allTextContents();
-    assert.match(rows[0], /^<img src=x onerror=alert\(1\)>usage\.requests · 1,500\.5 request/);
-    assert.match(rows[1], /^Notes$/);
-    assert.deepEqual(await page.locator('[data-others] li').allTextContents(), ['<b>disk</b>usage.requests · 7 request']);
+    await page.locator('[data-apps] tr').first().waitFor();
+    const rows = await page.locator('[data-apps] tr').allTextContents();
+    assert.match(rows[0], /^<img src=x onerror=alert\(1\)>app-1usage\.requests1,500\.5 request/);
+    assert.match(rows[1], /^Notesapp-2$/);
+    assert.deepEqual(await page.locator('[data-others] tr').allTextContents(), ['<b>disk</b>usage.requests7 request']);
     assert.match(await page.locator('[data-period]').textContent(), /^Usage for .*2027.* – .*2027/);
     assert.deepEqual(await page.locator('[data-apps] a').evaluateAll((a) => a.map((x) => x.href)), ['https://meta.test/apps/app-1']);
     // Both are read at the same time, so either can arrive first.

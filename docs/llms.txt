@@ -1,9 +1,9 @@
 # Bifurcate
 > Prometheus usage collector with an SQLite outbox. Identity, pricing and settlement run separately.
-- [Installation](https://bifurc.org/#install)
+- [Installation](https://bifurc.org/install/)
 - [中文](https://bifurc.org/zh/)
 - [Sign in with your own OpenID Connect provider](https://bifurc.org/app/)
-- [Provider protocol, draft](https://github.com/biziops/bifurcate/blob/main/docs/protocol/v0.md)
+- [Provider protocol, draft](https://bifurc.org/protocol/v0.md)
 - [Source](https://github.com/biziops/bifurcate)
 - [Verified packages](https://github.com/biziops/bifurcate/releases)
 - [Billing and metering APIs](https://biziops.github.io/identity-gitops/api/)

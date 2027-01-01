@@ -1,0 +1,31 @@
+<section class="hero wrap glass">
+<div class="hero-text">
+<nav class="crumbs" aria-label="[[Breadcrumb || 位置]]"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="{{home}}">Bifurcate</a><i>/</i><span aria-current="page">{{crumb}}</span></nav>
+<h1>[[Provider protocol || 身份服务接入协议]] <span class="pill warn">[[Draft v0 || 草案 v0]]</span></h1>
+<p>{{description}}</p>
+</div>
+<div class="hero-tools">
+<a class="button primary" href="/app/?lang={{short}}">[[Try it with your provider || 用你的身份服务试试]]</a>
+<a class="button" href="https://biziops.github.io/identity-gitops/api/">[[Billing APIs || 计费接口]] ↗</a>
+</div>
+<nav class="hero-views" aria-label="[[On this page || 本页内容]]"><a href="#endpoints">[[Endpoints || 接口一览]]</a><a href="#sign-in">[[Sign-in || 登录]]</a><a href="#applications">[[Applications || 应用]]</a><a href="#usage-events">[[Usage events || 用量事件]]</a><a href="#own-copy">[[Your own copy || 自行部署]]</a></nav>
+</section>
+<main class="wrap glass">
+<h2 id="endpoints">[[Endpoints at a glance || 接口一览]]</h2>
+<div class="card table-card"><table class="directory api">
+<thead><tr><th>[[Request || 请求]]</th><th>[[Purpose || 用途]]</th><th>[[Presence || 是否必需]]</th></tr></thead>
+<tbody>
+<tr><td><span class="method get">GET</span> <code>/.well-known/openid-configuration</code></td><td>[[Names the issuer and the addresses below || 说明 issuer 和下面各个地址]]</td><td><span class="pill">[[Required || 必需]]</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>authorization_endpoint</code></td><td>[[Sign-in with a code and PKCE (S256) || 授权码加 PKCE（S256）登录]]</td><td><span class="pill">[[Required || 必需]]</span></td></tr>
+<tr><td><span class="method">POST</span> <code>token_endpoint</code></td><td>[[Exchange the code, without a client secret || 换取令牌，不使用客户端密钥]]</td><td><span class="pill">[[Required || 必需]]</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>jwks_uri</code></td><td>[[Keys that verify the ID token || 验证 ID 令牌的公钥]]</td><td><span class="pill">[[Required || 必需]]</span></td></tr>
+<tr><td><span class="method">POST</span> <code>registration_endpoint</code></td><td>[[Register the browser as a public client || 把浏览器登记为公开客户端]]</td><td><span class="pill muted">[[Optional || 可选]]</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>userinfo_endpoint</code></td><td>[[Display name, if the ID token has none || ID 令牌没有名称时读取显示名]]</td><td><span class="pill muted">[[Optional || 可选]]</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>bifurcate_applications_endpoint</code></td><td>[[Applications this person may see || 当前账号可见的应用]]</td><td><span class="pill muted">[[Optional || 可选]]</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>bifurcate_usage_endpoint</code></td><td>[[Usage events of those applications || 这些应用的用量事件]]</td><td><span class="pill muted">[[Optional || 可选]]</span></td></tr>
+</tbody></table></div>
+<article class="prose">
+{{spec}}
+</article>
+<p class="note"><a href="{{repo}}/tree/main/docs/protocol">[[Source of this document || 本文档源文件]] ↗</a></p>
+</main>

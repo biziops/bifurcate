@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Provider protocol | Bifurcate</title>
+<meta name="description" content="What an identity provider must support to sign people in at bifurc.org, list their applications and report usage.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://bifurc.org/protocol/">
+<link rel="alternate" hreflang="en" href="https://bifurc.org/protocol/">
+<link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/protocol/">
+<link rel="alternate" hreflang="x-default" href="https://bifurc.org/protocol/">
+<meta property="og:title" content="Provider protocol | Bifurcate">
+<meta property="og:description" content="What an identity provider must support to sign people in at bifurc.org, list their applications and report usage.">
+<meta property="og:url" content="https://bifurc.org/protocol/">
+<meta property="og:type" content="website">
+<link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
+<script src="/boot.js?v=a6ad2aecc4"></script>
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
+<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
+<script defer src="/site.js?v=1bdd8e6244"></script>
+<script defer referrerpolicy="no-referrer" src="https://re8ch.com/cdn/analytics/v1.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
+</head>
+<body>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/" max-width="1160px" glass-opacity="0.4" locale="en" account-href="https://bifurc.org/app/?lang=en" account-label="Sign in" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}]" links="[{&quot;label&quot;: &quot;Overview&quot;, &quot;href&quot;: &quot;/&quot;}, {&quot;label&quot;: &quot;Install&quot;, &quot;href&quot;: &quot;/install/&quot;}, {&quot;label&quot;: &quot;Protocol&quot;, &quot;href&quot;: &quot;/protocol/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<section class="hero wrap glass">
+<div class="hero-text">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/">Bifurcate</a><i>/</i><span aria-current="page">Protocol</span></nav>
+<h1>Provider protocol <span class="pill warn">Draft v0</span></h1>
+<p>What an identity provider must support to sign people in at bifurc.org, list their applications and report usage.</p>
+</div>
+<div class="hero-tools">
+<a class="button primary" href="/app/?lang=en">Try it with your provider</a>
+<a class="button" href="https://biziops.github.io/identity-gitops/api/">Billing APIs ↗</a>
+</div>
+<nav class="hero-views" aria-label="On this page"><a href="#endpoints">Endpoints</a><a href="#sign-in">Sign-in</a><a href="#applications">Applications</a><a href="#usage-events">Usage events</a><a href="#own-copy">Your own copy</a></nav>
+</section>
+<main class="wrap glass">
+<h2 id="endpoints">Endpoints at a glance</h2>
+<div class="card table-card"><table class="directory api">
+<thead><tr><th>Request</th><th>Purpose</th><th>Presence</th></tr></thead>
+<tbody>
+<tr><td><span class="method get">GET</span> <code>/.well-known/openid-configuration</code></td><td>Names the issuer and the addresses below</td><td><span class="pill">Required</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>authorization_endpoint</code></td><td>Sign-in with a code and PKCE (S256)</td><td><span class="pill">Required</span></td></tr>
+<tr><td><span class="method">POST</span> <code>token_endpoint</code></td><td>Exchange the code, without a client secret</td><td><span class="pill">Required</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>jwks_uri</code></td><td>Keys that verify the ID token</td><td><span class="pill">Required</span></td></tr>
+<tr><td><span class="method">POST</span> <code>registration_endpoint</code></td><td>Register the browser as a public client</td><td><span class="pill muted">Optional</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>userinfo_endpoint</code></td><td>Display name, if the ID token has none</td><td><span class="pill muted">Optional</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>bifurcate_applications_endpoint</code></td><td>Applications this person may see</td><td><span class="pill muted">Optional</span></td></tr>
+<tr><td><span class="method get">GET</span> <code>bifurcate_usage_endpoint</code></td><td>Usage events of those applications</td><td><span class="pill muted">Optional</span></td></tr>
+</tbody></table></div>
+<article class="prose">
+<p>Any identity provider that follows this page can be used to sign in at <a href="https://bifurc.org/app/">https://bifurc.org/app/</a>. No provider has special rights, and nobody has to be approved first. Bifurcate meters and bills. It does not receive payments.</p>
+<p>This is a draft. Names may change until v1.</p>
+<h2 id="sign-in">1. Sign-in (required)</h2>
+<p>The site is static. The browser is a public OpenID Connect client and talks to the provider directly. The provider MUST:</p>
+<ol><li>Serve <code>&lt;issuer&gt;/.well-known/openid-configuration</code> over HTTPS. Its <code>issuer</code> equals the address the person typed; only a final slash may differ. Plain HTTP works for <code>localhost</code> and <code>127.0.0.1</code>.</li><li>Support <code>response_type=code</code> with PKCE, and list <code>S256</code> in <code>code_challenge_methods_supported</code>.</li><li>Accept a public client, with <code>token_endpoint_auth_method</code> set to <code>none</code>. A provider that insists on a client secret cannot be used from a static site.</li><li>Return a signed ID token with <code>iss</code>, <code>sub</code>, <code>aud</code>, <code>exp</code>, <code>iat</code> and the <code>nonce</code> that was sent.</li><li>Allow cross-origin requests (CORS) from the site on the configuration, <code>jwks_uri</code> and <code>token_endpoint</code>. The same goes for the registration, user info, application and usage endpoints, if offered.</li></ol>
+<h3>Which client ID is used</h3>
+<p>The first that applies:</p>
+<div class="card table-card"><table><thead><tr><th></th><th>Provider offers</th><th>What happens</th></tr></thead><tbody><tr><td>1</td><td>A client ID typed by the person</td><td>It is used and remembered in this browser</td></tr><tr><td>2</td><td><code>client_id_metadata_document_supported</code> and <code>authorization_response_iss_parameter_supported</code></td><td>The client ID is <code>https://bifurc.org/app/client.json</code> (<a href="https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/">draft</a>)</td></tr><tr><td>3</td><td><code>registration_endpoint</code></td><td>The browser registers a public client (<a href="https://www.rfc-editor.org/rfc/rfc7591">RFC 7591</a>)</td></tr><tr><td>4</td><td>None of these</td><td>The page shows the redirect address to register by hand</td></tr></tbody></table></div>
+<h3>Redirect address</h3>
+<p>A provider SHOULD return <code>iss</code> in the authorization response and announce it with <code>authorization_response_iss_parameter_supported</code> (<a href="https://www.rfc-editor.org/rfc/rfc9207">RFC 9207</a>). The redirect address is then <code>https://bifurc.org/app/</code>.</p>
+<p>Otherwise the address is <code>https://bifurc.org/app/?idp=&lt;tag&gt;</code>, where the tag is the first 16 characters of the base64url SHA-256 of the issuer. Each provider then has its own address. This keeps one provider from passing off another provider's answer as its own.</p>
+<h3>Who the person is</h3>
+<p>An account is the pair of <code>iss</code> and <code>sub</code>. Never match accounts by email or name. <code>name</code> or <code>preferred_username</code> is only displayed. The requested scopes are <code>openid</code>, <code>profile</code> and, if listed in <code>scopes_supported</code>, <code>bifurcate.read</code>. Email is not requested.</p>
+<h3>What the site keeps</h3>
+<p>Tokens stay in the page's memory and are gone after a reload. The browser stores the last issuer and its public client ID. Signing out here does not end the session at the provider.</p>
+<h2 id="applications">2. Applications (optional)</h2>
+<p>Creating and deleting applications stays with the provider. The site only lists them. Add this to the OpenID configuration:</p>
+<pre><code>{
+  "bifurcate_applications_endpoint": "https://id.example.org/bifurcate/applications",
+  "bifurcate_usage_endpoint": "https://id.example.org/bifurcate/usage"
+}</code></pre>
+<p>Both are <code>GET</code> requests with the access token as a <code>Bearer</code> header. The provider decides which applications the token may see. Redirects are not followed. Both addresses must use HTTPS.</p>
+<pre><code>{"applications": [
+  {"id": "app-1", "name": "Notes", "url": "https://notes.example.org", "manage_url": "https://id.example.org/apps/app-1"}
+]}</code></pre>
+<p><code>id</code> is required. <code>url</code> and <code>manage_url</code> are shown only if they use HTTPS.</p>
+<h2 id="usage-events">3. Usage events (optional)</h2>
+<p>The usage endpoint returns <code>{&quot;events&quot;: [...]}</code>. The same event format is what a collector delivers to a billing service. The format is <a href="/protocol/usage-event.schema.json">usage-event.schema.json</a>:</p>
+<pre><code>{
+  "eventId": "01-example", "resourceRef": "app-1", "meter": "usage.requests",
+  "quantity": 1200, "unit": "request",
+  "periodStart": "2027-01-01T00:00:00Z", "periodEnd": "2027-01-01T01:00:00Z"
+}</code></pre>
+<ul><li><code>resourceRef</code> equals the application <code>id</code>. Usage of a resource that is not in the list is shown separately, under its <code>resourceRef</code>.</li><li>An <code>eventId</code> counts once. Sending it again with other content is an error.</li><li>Quantities are measurements. Price, invoice and payment are separate steps.</li></ul>
+<p>To receive events from a collector, accept <code>POST {&quot;events&quot;: [...]}</code> and answer <code>201</code> with <code>{&quot;accepted&quot;: [&quot;&lt;eventId&gt;&quot;, ...]}</code>, naming every event in the request. Any other answer makes the collector send the same events again.</p>
+<div class="card table-card"><table class="directory fields"><thead><tr><th>Field</th><th>Type</th><th>Presence</th><th>Meaning</th></tr></thead><tbody><tr><td><code>eventId</code></td><td><span class="chip">string</span></td><td><span class="pill">Required</span></td><td>Same ID, same content. Counted once.</td></tr><tr><td><code>resourceRef</code></td><td><span class="chip">string</span></td><td><span class="pill">Required</span></td><td>What was used. Equals the application id in an application list.</td></tr><tr><td><code>meter</code></td><td><span class="chip">string</span></td><td><span class="pill">Required</span></td><td>What is measured.</td></tr><tr><td><code>quantity</code></td><td><span class="chip">number</span></td><td><span class="pill">Required</span></td><td>The measured amount, zero or more.</td></tr><tr><td><code>unit</code></td><td><span class="chip">string</span></td><td><span class="pill">Required</span></td><td>Unit of the quantity.</td></tr><tr><td><code>periodStart</code></td><td><span class="chip">date-time</span></td><td><span class="pill">Required</span></td><td>Start of the measured period.</td></tr><tr><td><code>periodEnd</code></td><td><span class="chip">date-time</span></td><td><span class="pill">Required</span></td><td>End of the measured period.</td></tr><tr><td><code>schemaVersion</code></td><td><span class="chip">string</span></td><td><span class="pill muted">Optional</span></td><td>Collector 0.6.0 sends usage.re8ch.com/v1.</td></tr><tr><td><code>tenantRef</code></td><td><span class="chip">string</span></td><td><span class="pill muted">Optional</span></td><td>Who used it, as the provider names its tenants.</td></tr><tr><td><code>serviceClass</code></td><td><span class="chip">string</span></td><td><span class="pill muted">Optional</span></td><td>Kind of service, such as compute.workload.v1.</td></tr><tr><td><code>regionRef</code></td><td><span class="chip">string</span></td><td><span class="pill muted">Optional</span></td><td>Region or source of the measurement.</td></tr><tr><td><code>observedAt</code></td><td><span class="chip">date-time</span></td><td><span class="pill muted">Optional</span></td><td>When the quantity was observed.</td></tr><tr><td><code>sourceOperationId</code></td><td><span class="chip">string</span></td><td><span class="pill muted">Optional</span></td><td>The operation at the source that produced the event.</td></tr><tr><td><code>dimensions</code></td><td><span class="chip">object</span></td><td><span class="pill muted">Optional</span></td><td>Further details, such as the resource type.</td></tr><tr><td><code>pricingApplied</code></td><td><span class="chip">boolean</span></td><td><span class="pill muted">Optional</span></td><td>Whether a price was applied.</td></tr><tr><td><code>accountingPosted</code></td><td><span class="chip">boolean</span></td><td><span class="pill muted">Optional</span></td><td>Whether the event was posted to accounts.</td></tr><tr><td><code>cost</code></td><td><span class="chip">number</span></td><td><span class="pill muted">Optional</span></td><td>Only when pricingApplied is true. An amount to bill, not a payment.</td></tr><tr><td><code>currency</code></td><td><span class="chip">string</span></td><td><span class="pill muted">Optional</span></td><td>Currency of the cost.</td></tr></tbody></table></div>
+<h2 id="own-copy">Running your own copy</h2>
+<p>The site is the <code>docs/</code> folder. Its pages are built from <code>site/</code> with <code>python3 site/build.py</code>. For another domain, change the addresses in <code>site/</code> and <code>docs/app/client.json</code>. <code>docs/app/app.js</code> takes its redirect address from where it is served. <code>PRESETS</code> in that file lists the providers shown as buttons.</p>
+<p><code>tests/idp/</code> runs the page in Chrome against a real OpenID Connect server and against hostile ones.</p>
+</article>
+<p class="note"><a href="https://github.com/biziops/bifurcate/tree/main/docs/protocol">Source of this document ↗</a></p>
+</main>
+<re8ch-footer brand-logo="https://brand-assets.re8ch.com/SVG/logo.svg" active-product="bifurcate" locale="en" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}]"></re8ch-footer>
+</body>
+</html>

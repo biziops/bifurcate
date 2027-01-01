@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Install | Bifurcate</title>
+<meta name="description" content="Verify and install the Bifurcate collector from a signed wheel, Homebrew, APT or Helm.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://bifurc.org/install/">
+<link rel="alternate" hreflang="en" href="https://bifurc.org/install/">
+<link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/install/">
+<link rel="alternate" hreflang="x-default" href="https://bifurc.org/install/">
+<meta property="og:title" content="Install | Bifurcate">
+<meta property="og:description" content="Verify and install the Bifurcate collector from a signed wheel, Homebrew, APT or Helm.">
+<meta property="og:url" content="https://bifurc.org/install/">
+<meta property="og:type" content="website">
+<link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
+<script src="/boot.js?v=a6ad2aecc4"></script>
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
+<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
+<script defer src="/site.js?v=1bdd8e6244"></script>
+<script defer referrerpolicy="no-referrer" src="https://re8ch.com/cdn/analytics/v1.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
+</head>
+<body>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/" max-width="1160px" glass-opacity="0.4" locale="en" account-href="https://bifurc.org/app/?lang=en" account-label="Sign in" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/install/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}]" links="[{&quot;label&quot;: &quot;Overview&quot;, &quot;href&quot;: &quot;/&quot;}, {&quot;label&quot;: &quot;Install&quot;, &quot;href&quot;: &quot;/install/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;Protocol&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<section class="hero wrap glass">
+<div class="hero-text">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/">Bifurcate</a><i>/</i><span aria-current="page">Install</span></nav>
+<h1>Install the collector</h1>
+<p>Supply a private configuration and persistent outbox before collecting. Limit metrics access to trusted clients.</p>
+</div>
+<div class="hero-tools"><a class="button" href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">v0.6.0 ↗</a></div>
+<nav class="hero-views" data-tabs aria-label="Ways to install"><a href="#wheel">Verified wheel</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#monitoring">Monitoring</a></nav>
+</section>
+<main class="wrap glass">
+<section class="panel" id="wheel">
+<h2>Verify and install</h2>
+<p>Requires Python 3.11+, GitHub CLI and uv. Use a clean directory.</p>
+<pre><code>gh release download v0.6.0 -R biziops/bifurcate -p '*.whl'
+gh attestation verify bifurcate_collector-0.6.0-py3-none-any.whl -R biziops/bifurcate
+uv tool install ./bifurcate_collector-0.6.0-py3-none-any.whl
+bifurcate-collector --help</code></pre>
+<p>The release also has a Linux amd64 OCI image built from the same wheel. <a href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">Release files ↗</a></p>
+</section>
+<section class="panel" id="homebrew">
+<h2>Homebrew</h2>
+<p>macOS / Linux</p>
+<pre><code>brew tap biziops/bifurcate https://github.com/biziops/bifurcate.git
+brew install biziops/bifurcate/bifurcate-collector
+bifurcate-collector --help</code></pre>
+</section>
+<section class="panel" id="apt">
+<h2>APT</h2>
+<p>Debian 12+ or Ubuntu 24.04+, with curl, GnuPG and Python 3.11+. The third line checks the archive fingerprint before the key is trusted.</p>
+<pre><code>set -eu
+curl -fsSLo bifurcate.gpg https://bifurc.org/apt/bifurcate.gpg
+test "$(gpg --show-keys --with-colons bifurcate.gpg | awk -F: '/^fpr:/{print $10;exit}')" = "8ADB98E8744324FA89EBB29F49A2BAE6CFA9F9DD"
+sudo install -Dm644 bifurcate.gpg /etc/apt/keyrings/bifurcate.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/bifurcate.gpg] https://bifurc.org/apt/ ./' | sudo tee /etc/apt/sources.list.d/bifurcate.list
+sudo apt-get update
+sudo apt-get install bifurcate-collector</code></pre>
+</section>
+<section class="panel" id="helm">
+<h2>Helm</h2>
+<p>Kubernetes / Linux amd64</p>
+<pre><code>helm repo add bifurcate https://bifurc.org/charts
+helm repo update bifurcate
+helm upgrade --install bifurcate bifurcate/bifurcate --namespace metering --create-namespace</code></pre>
+<p>By default the chart only exposes health metrics. Supply private configuration to enable collection. <a href="https://github.com/biziops/bifurcate/tree/main/charts/bifurcate">Chart settings ↗</a></p>
+</section>
+<section class="panel" id="pypi">
+<h2>PyPI</h2>
+<p><span class="pill warn">Not published yet</span></p>
+<p>Pending PyPI publisher authorization. Use the verified wheel until the package is listed. <a href="#wheel">Verified wheel</a></p>
+</section>
+<section class="panel" id="monitoring">
+<h2>Monitor the collector</h2>
+<p>Scrape /metrics/health on the private collector port 9791 with Prometheus, VictoriaMetrics or OpenTelemetry. Keep detailed tenant metrics private. <a href="https://github.com/biziops/bifurcate/tree/main/observability">Scrape configurations ↗</a></p>
+<div class="card table-card"><table class="directory"><thead><tr><th>Gauge</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>bifurcate_collector_ready</code></td><td>1 while the collection loop reports ready, 0 while unavailable</td></tr>
+<tr><td><code>bifurcate_outbox_pending_events</code></td><td>Pending events at the latest local queue scan</td></tr>
+<tr><td><code>bifurcate_occupancy_pending_events</code></td><td>Pending usage rows, including historical rows awaiting review</td></tr>
+<tr><td><code>bifurcate_resource_quota_pending_events</code></td><td>Pending physical resource quota observations</td></tr>
+</tbody></table></div>
+</section>
+</main>
+<re8ch-footer brand-logo="https://brand-assets.re8ch.com/SVG/logo.svg" active-product="bifurcate" locale="en" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/install/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}]"></re8ch-footer>
+</body>
+</html>

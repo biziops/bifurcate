@@ -1,39 +1,72 @@
-<!doctype html><html lang="en"><head>
+<!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://brand-assets.re8ch.com; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; form-action 'self'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>Sign in | Bifurcate</title><meta name="robots" content="noindex">
 <link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
-<link rel="stylesheet" href="/app/app.css?v=3f2b5179e8"><script type="module" src="/app/app.js?v=03d27adc49"></script>
-</head><body>
-<header><a href="/" data-home>Bifurcate</a><button type="button" data-lang></button></header>
+<script src="/boot.js?v=a6ad2aecc4"></script>
+<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<link rel="stylesheet" href="/app/app.css?v=9ffc163bdf">
+<script type="module" src="/app/app.js?v=2ca962e778"></script>
+</head>
+<body>
+<!-- No third-party script runs on this page, so it has a bar of its own instead of the shared navigator. -->
+<header class="bar"><div class="wrap">
+  <a class="brand" href="/" data-page="/"><img src="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg" alt="" width="32" height="32">Bifurcate</a>
+  <nav aria-label="Bifurcate"><a href="/" data-page="/" data-t="home"></a><a href="/install/" data-page="/install/" data-t="install"></a><a href="/protocol/" data-page="/protocol/" data-t="protocolTab"></a></nav>
+  <button type="button" data-lang></button>
+</div></header>
+<div class="wrap messages">
+  <noscript>JavaScript is required to sign in. 登录需要启用 JavaScript。</noscript>
+  <p role="alert" hidden></p>
+  <p data-busy role="status" hidden></p>
+</div>
 <main>
-<noscript>JavaScript is required to sign in. 登录需要启用 JavaScript。</noscript>
-<p role="alert" hidden></p>
-<p data-busy role="status" hidden></p>
-<section data-view="sign-in" hidden>
-  <h1 data-t="title"></h1><p data-t="intro"></p>
-  <div data-presets></div>
-  <form>
-    <h2 data-t="or"></h2>
-    <label><span data-t="issuer"></span>
-      <input name="issuer" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://id.example.org" required></label>
-    <details><summary data-t="advanced"></summary>
-      <label><span data-t="clientId"></span>
-        <input name="client" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <p data-t="clientHelp"></p><p><code data-redirect></code></p>
-    </details>
-    <button class="primary" data-t="submit"></button>
-    <button type="button" data-forget data-t="forget" hidden></button>
-  </form>
-  <p class="note"><span data-t="privacy"></span> <a data-protocol data-t="protocol"></a></p>
-</section>
-<section data-view="account" hidden>
-  <h1 data-name></h1>
-  <dl><dt data-t="provider"></dt><dd data-issuer></dd><dt data-t="subject"></dt><dd data-subject></dd></dl>
-  <button type="button" data-sign-out data-t="signOut"></button>
-  <h2 data-t="apps"></h2><p data-apps-note hidden></p><p class="note" data-period hidden></p><ul data-apps></ul>
-  <h2 data-others-title data-t="others" hidden></h2><ul data-others></ul>
-</section>
-</main></body></html>
+<div data-view="sign-in" hidden>
+  <section class="hero wrap glass"><div class="hero-text">
+    <div class="crumbs"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/" data-page="/">Bifurcate</a><i>/</i><span aria-current="page" data-t="title"></span></div>
+    <h1 data-t="title"></h1><p data-t="intro"></p>
+  </div></section>
+  <div class="wrap glass body welcome">
+    <div class="card">
+      <div data-presets></div>
+      <form>
+        <h2 data-t="or"></h2>
+        <label><span data-t="issuer"></span>
+          <input name="issuer" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://id.example.org" required></label>
+        <details><summary data-t="advanced"></summary>
+          <label><span data-t="clientId"></span>
+            <input name="client" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          <p class="note" data-t="clientHelp"></p><p><code data-redirect></code></p>
+        </details>
+        <div class="row"><button class="primary" data-t="submit"></button>
+        <button type="button" data-forget data-t="forget" hidden></button></div>
+      </form>
+    </div>
+    <div class="tour">
+      <div class="svc"><i class="svc-icon" data-icon="key"></i><div><h3 data-t="directTitle"></h3><p data-t="direct"></p><p><a href="/protocol/" data-page="/protocol/" data-t="protocol"></a></p></div></div>
+      <div class="svc"><i class="svc-icon" data-icon="doc"></i><div><h3 data-t="stayTitle"></h3><p data-t="privacy"></p></div></div>
+      <div class="svc"><i class="svc-icon" data-icon="meter"></i><div><h3 data-t="listTitle"></h3><p data-t="list"></p></div></div>
+    </div>
+  </div>
+</div>
+<div data-view="account" hidden>
+  <section class="hero wrap glass"><div class="hero-text">
+    <div class="crumbs"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/" data-page="/">Bifurcate</a><i>/</i><span aria-current="page" data-t="account"></span></div>
+    <h1 data-name></h1>
+    <dl><dt data-t="provider"></dt><dd><code data-issuer></code></dd><dt data-t="subject"></dt><dd><code data-subject></code></dd></dl>
+  </div><div class="hero-tools"><button type="button" data-sign-out data-t="signOut"></button></div></section>
+  <div class="wrap glass body">
+    <h2 data-t="apps"></h2><p data-apps-note hidden></p><p class="note" data-period hidden></p>
+    <div class="card table-card" hidden><table class="directory"><thead><tr><th data-t="application"></th><th data-t="usage"></th><th data-t="links"></th></tr></thead><tbody data-apps></tbody></table></div>
+    <h2 data-others-title data-t="others" hidden></h2>
+    <div class="card table-card" hidden><table class="directory"><thead><tr><th data-t="resource"></th><th data-t="usage"></th></tr></thead><tbody data-others></tbody></table></div>
+  </div>
+</div>
+</main>
+</body>
+</html>
