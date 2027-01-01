@@ -20,7 +20,7 @@ jobs:
       - run: npm test
         working-directory: tests/idp
       - name: Vendored library matches the published package
-        run: |
-          npm pack --silent oauth4webapi@3.8.9 | xargs tar -xzf -
-          diff <(grep -v '^//# sourceMappingURL' package/build/index.js) docs/app/vendor/oauth4webapi-3.8.9.js
+        run: >-
+          diff <(grep -v '^//# sourceMappingURL' tests/idp/node_modules/oauth4webapi/build/index.js)
+          docs/app/vendor/oauth4webapi-3.8.9.js
       - run: bash .github/owner/ci.sh
