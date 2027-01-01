@@ -44,10 +44,11 @@ const api = (req, res) => {
   const headers = { 'access-control-allow-origin': 'https://bifurc.org', 'access-control-allow-headers': 'authorization', 'content-type': 'application/json' };
   if (req.method === 'OPTIONS') return res.writeHead(204, headers).end();
   reads.push([req.url, /^Bearer .{20,}/.test(req.headers.authorization)]);
-  const event = { eventId: 'e1', resourceRef: 'app-1', meter: 'usage.requests', quantity: 1200, unit: 'request' };
+  const event = { eventId: 'e1', resourceRef: 'app-1', meter: 'usage.requests', quantity: 1200, unit: 'request',
+    periodStart: '2027-01-01T00:00:00Z', periodEnd: '2027-01-02T00:00:00Z' };
   res.writeHead(200, headers).end(JSON.stringify(req.url === '/applications'
     ? { applications: [{ id: 'app-1', name: '<img src=x onerror=alert(1)>', url: 'javascript:alert(1)', manage_url: 'https://meta.test/apps/app-1' }, { id: 'app-2', name: 'Notes' }] }
-    : { events: [event, event, { ...event, eventId: 'e2', quantity: 300.5 }] }));
+    : { events: [event, event, { ...event, eventId: 'e2', quantity: 300.5 }, { ...event, eventId: 'e3', resourceRef: '<b>disk</b>', quantity: 7 }] }));
 };
 
 const clientDocument = readFileSync(site + 'app/client.json', 'utf8');
@@ -165,6 +166,8 @@ try {
     const rows = await page.locator('[data-apps] li').allTextContents();
     assert.match(rows[0], /^<img src=x onerror=alert\(1\)>usage\.requests · 1,500\.5 request/);
     assert.match(rows[1], /^Notes$/);
+    assert.deepEqual(await page.locator('[data-others] li').allTextContents(), ['<b>disk</b>usage.requests · 7 request']);
+    assert.match(await page.locator('[data-period]').textContent(), /^Usage for .*2027.* – .*2027/);
     assert.deepEqual(await page.locator('[data-apps] a').evaluateAll((a) => a.map((x) => x.href)), ['https://meta.test/apps/app-1']);
     assert.deepEqual(reads, [['/applications', true], ['/usage', true]]);
     const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
