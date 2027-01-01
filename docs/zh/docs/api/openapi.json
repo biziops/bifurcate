@@ -3,7 +3,7 @@
   "info": {
     "title": "Bifurcate HTTP 接口",
     "version": "0.6.0",
-    "description": "三方共用一种用量事件格式。**采集器**是本仓库里的程序；**计费服务**和**身份服务**由你提供，这里写的是 Bifurcate 会发什么、期望收到什么。标为 *experimental* 的接口属于草案 v0，或在版本之间可能变化。",
+    "description": "**采集器**负责计量，**计费服务**负责出账，两者都在本仓库里。计费服务可以换成你自己的，只要能接收用量事件。**身份服务**始终由你提供。标为 *experimental* 的接口属于草案 v0，或在版本之间可能变化。",
     "license": {
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
@@ -18,13 +18,18 @@
   "tags": [
     {
       "name": "billing",
-      "x-displayName": "你的计费服务",
-      "description": "由你实现。采集器会调用这些地址，地址写在采集器配置里。"
+      "x-displayName": "计费服务",
+      "description": "由 `bifurcate-billing` 在 9792 端口提供，从 0.7.0 起包含。账单里的金额和数量都是十进制文本，不用会丢精度的浮点数。它不收款。"
     },
     {
       "name": "collector",
       "x-displayName": "采集器",
       "description": "由采集器在 9791 端口提供。接口没有身份验证，端口不要对外开放。"
+    },
+    {
+      "name": "quota",
+      "x-displayName": "你的容量服务",
+      "description": "可选，由你实现。采集器会调用 `resourceQuotaSink.url` 里的地址。"
     },
     {
       "name": "provider",
@@ -36,8 +41,12 @@
     "/usage-events": {
       "servers": [
         {
+          "url": "http://localhost:9792",
+          "description": "自带的计费服务"
+        },
+        {
           "url": "https://billing.example.org",
-          "description": "你的地址，即 occupancySink.url"
+          "description": "你自己的服务，写在 occupancySink.url"
         }
       ],
       "post": {
@@ -47,7 +56,7 @@
         ],
         "x-scalar-stability": "experimental",
         "summary": "接收用量事件",
-        "description": "路径由你决定。每个 `eventId` 只计一次，并在返回里列出请求中的每个事件。返回其他内容时，采集器会保留事件，用相同的 ID 重发。采集器 0.6.0 在这里投递 CPU 和内存占用，不带价格。",
+        "description": "由采集器调用。每个 `eventId` 只计一次，一个请求里的事件要么全部记录，要么都不记录。返回不是 201 时，采集器会保留事件，用相同的 ID 重发。你自己的服务可以用别的路径。采集器 0.6.0 及以后在这里投递 CPU 和内存占用，不带价格。",
         "security": [
           {
             "collectorToken": []
@@ -131,30 +140,165 @@
               }
             }
           },
+          "400": {
+            "description": "事件或批次格式不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "eventId 已存在，但内容不同",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "default": {
             "description": "未确认，相同的事件会重发。"
           }
         }
       }
     },
-    "/quota-observations": {
+    "/bill-lines": {
       "servers": [
         {
-          "url": "https://billing.example.org",
-          "description": "你的地址，即 resourceQuotaSink.url"
+          "url": "http://localhost:9792",
+          "description": "自带的计费服务"
         }
       ],
-      "post": {
-        "operationId": "receiveQuotaObservation",
+      "get": {
+        "operationId": "previewBill",
         "tags": [
           "billing"
         ],
         "x-scalar-stability": "experimental",
-        "summary": "接收配额观测",
-        "description": "每个请求带一条 Kubernetes ResourceQuota 读数。这是容量观测，不是要计费的用量。",
+        "summary": "预览下一张账单",
+        "description": "还没进入任何账单、且在 `before` 之前结束的用量，按当前单价计算。不会改变任何数据。`unpriced` 列出还没有单价的用量。",
         "security": [
           {
-            "collectorToken": []
+            "ownerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantRef",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "customer-a"
+              ]
+            },
+            "description": "客户"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "2027-01-01T01:00:00Z"
+              ]
+            },
+            "description": "账期结束时间"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "账单草稿",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                },
+                "example": {
+                  "tenantRef": "customer-a",
+                  "before": "2027-01-01T01:00:00Z",
+                  "currency": "CNY",
+                  "lines": [
+                    {
+                      "resourceRef": "notes-production",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T01:00:00Z",
+                      "events": 60,
+                      "measured": {
+                        "quantity": "7200",
+                        "unit": "core-second",
+                        "per": "3600"
+                      },
+                      "quantity": "2",
+                      "unit": "core-hour",
+                      "unitPrice": "0.2",
+                      "amount": "0.40"
+                    }
+                  ],
+                  "total": "0.40",
+                  "unpriced": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "缺少租户或时间",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bills": {
+      "servers": [
+        {
+          "url": "http://localhost:9792",
+          "description": "自带的计费服务"
+        }
+      ],
+      "post": {
+        "operationId": "issueBill",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "出账",
+        "description": "把预览里的账单行固定下来，并标记对应事件已出账。同一租户和 `before` 总是返回同一张账单。迟到的用量进入下一张。",
+        "security": [
+          {
+            "ownerToken": []
           }
         ],
         "requestBody": {
@@ -162,17 +306,445 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QuotaObservation"
+                "type": "object",
+                "required": [
+                  "tenantRef",
+                  "before"
+                ],
+                "properties": {
+                  "tenantRef": {
+                    "type": "string"
+                  },
+                  "before": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              "example": {
+                "tenantRef": "customer-a",
+                "before": "2027-01-01T01:00:00Z"
               }
             }
           }
         },
         "responses": {
-          "2XX": {
-            "description": "已记录"
+          "201": {
+            "description": "新账单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                },
+                "example": {
+                  "id": "1",
+                  "issuedAt": "2027-01-01T02:00:00Z",
+                  "tenantRef": "customer-a",
+                  "before": "2027-01-01T01:00:00Z",
+                  "currency": "CNY",
+                  "lines": [
+                    {
+                      "resourceRef": "notes-production",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T01:00:00Z",
+                      "events": 60,
+                      "measured": {
+                        "quantity": "7200",
+                        "unit": "core-second",
+                        "per": "3600"
+                      },
+                      "quantity": "2",
+                      "unit": "core-hour",
+                      "unitPrice": "0.2",
+                      "amount": "0.40"
+                    }
+                  ],
+                  "total": "0.40"
+                }
+              }
+            }
           },
-          "default": {
-            "description": "未确认，会重发。"
+          "200": {
+            "description": "这张账单之前已经出过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                },
+                "example": {
+                  "id": "1",
+                  "issuedAt": "2027-01-01T02:00:00Z",
+                  "tenantRef": "customer-a",
+                  "before": "2027-01-01T01:00:00Z",
+                  "currency": "CNY",
+                  "lines": [
+                    {
+                      "resourceRef": "notes-production",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T01:00:00Z",
+                      "events": 60,
+                      "measured": {
+                        "quantity": "7200",
+                        "unit": "core-second",
+                        "per": "3600"
+                      },
+                      "quantity": "2",
+                      "unit": "core-hour",
+                      "unitPrice": "0.2",
+                      "amount": "0.40"
+                    }
+                  ],
+                  "total": "0.40"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "账期还没结束",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "没有可出账的用量，或缺少单价",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listBills",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "列出客户的账单",
+        "description": "不含账单行，从早到晚，每次 1,000 张。",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantRef",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "customer-a"
+              ]
+            },
+            "description": "客户"
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "上一次返回的 `next`"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "账单列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "bills",
+                    "next"
+                  ],
+                  "properties": {
+                    "bills": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "bills": [
+                    {
+                      "id": "1",
+                      "issuedAt": "2027-01-01T02:00:00Z",
+                      "tenantRef": "customer-a",
+                      "before": "2027-01-01T01:00:00Z",
+                      "currency": "CNY",
+                      "total": "0.40"
+                    }
+                  ],
+                  "next": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "缺少租户",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bills/{id}": {
+      "servers": [
+        {
+          "url": "http://localhost:9792",
+          "description": "自带的计费服务"
+        }
+      ],
+      "get": {
+        "operationId": "getBill",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "读取账单",
+        "description": "与出账时完全一致。",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "账单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                },
+                "example": {
+                  "id": "1",
+                  "issuedAt": "2027-01-01T02:00:00Z",
+                  "tenantRef": "customer-a",
+                  "before": "2027-01-01T01:00:00Z",
+                  "currency": "CNY",
+                  "lines": [
+                    {
+                      "resourceRef": "notes-production",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T01:00:00Z",
+                      "events": 60,
+                      "measured": {
+                        "quantity": "7200",
+                        "unit": "core-second",
+                        "per": "3600"
+                      },
+                      "quantity": "2",
+                      "unit": "core-hour",
+                      "unitPrice": "0.2",
+                      "amount": "0.40"
+                    }
+                  ],
+                  "total": "0.40"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "没有这张账单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bills/{id}/events": {
+      "servers": [
+        {
+          "url": "http://localhost:9792",
+          "description": "自带的计费服务"
+        }
+      ],
+      "get": {
+        "operationId": "listBillEvents",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "查看账单背后的记录",
+        "description": "账单包含的每条用量事件，每次 1,000 条，加起来就是账单行里的数量。",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "上一次返回的 `next`"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "用量事件",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "events",
+                    "next"
+                  ],
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UsageEvent"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "events": [
+                    {
+                      "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+                      "tenantRef": "customer-a",
+                      "resourceRef": "notes-production",
+                      "serviceClass": "compute.workload.v1",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "quantity": 120,
+                      "unit": "core-second",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T00:01:00Z",
+                      "regionRef": "meter-source",
+                      "sourceOperationId": "birfucate:a96c6e3b512bf07b24f50c4ea8db1a0b",
+                      "observedAt": "2027-01-01T00:01:00Z",
+                      "schemaVersion": "usage.re8ch.com/v1",
+                      "dimensions": {
+                        "gauge": 2,
+                        "durationSeconds": 60,
+                        "resourceType": "namespace-cpu",
+                        "purpose": "workload-runtime"
+                      },
+                      "pricingApplied": false,
+                      "accountingPosted": false
+                    }
+                  ],
+                  "next": null
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "没有这张账单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "令牌不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -478,6 +1050,46 @@
           }
         }
       }
+    },
+    "/quota-observations": {
+      "servers": [
+        {
+          "url": "https://billing.example.org",
+          "description": "你的地址，即 resourceQuotaSink.url"
+        }
+      ],
+      "post": {
+        "operationId": "receiveQuotaObservation",
+        "tags": [
+          "quota"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "接收配额观测",
+        "description": "每个请求带一条 Kubernetes ResourceQuota 读数。这是容量观测，不是要计费的用量，自带的计费服务不接收它。",
+        "security": [
+          {
+            "collectorToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotaObservation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "已记录"
+          },
+          "default": {
+            "description": "未确认，会重发。"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -491,6 +1103,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "用户登录得到的访问令牌"
+      },
+      "ownerToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "只由你持有的令牌"
       }
     },
     "schemas": {
@@ -686,6 +1303,151 @@
         ],
         "properties": {
           "status": {
+            "type": "string"
+          }
+        }
+      },
+      "BillLine": {
+        "type": "object",
+        "required": [
+          "resourceRef",
+          "meter",
+          "periodStart",
+          "periodEnd",
+          "events",
+          "measured",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "amount"
+        ],
+        "properties": {
+          "resourceRef": {
+            "type": "string"
+          },
+          "meter": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "events": {
+            "type": "integer",
+            "description": "这一行背后的记录条数"
+          },
+          "measured": {
+            "type": "object",
+            "description": "精确合计、单位，以及多少个算一个计费单位"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "按计费单位表示，显示时保留六位小数"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string",
+            "description": "你定的单价"
+          },
+          "amount": {
+            "type": "string",
+            "description": "measured.quantity × unitPrice ÷ measured.per，只舍入一次"
+          }
+        }
+      },
+      "Draft": {
+        "type": "object",
+        "required": [
+          "tenantRef",
+          "before",
+          "currency",
+          "lines",
+          "total",
+          "unpriced"
+        ],
+        "properties": {
+          "tenantRef": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillLine"
+            }
+          },
+          "total": {
+            "type": "string",
+            "description": "各行金额之和"
+          },
+          "unpriced": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Bill": {
+        "type": "object",
+        "required": [
+          "id",
+          "issuedAt",
+          "tenantRef",
+          "before",
+          "currency",
+          "lines",
+          "total"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenantRef": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillLine"
+            }
+          },
+          "total": {
+            "type": "string",
+            "description": "各行金额之和"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
             "type": "string"
           }
         }

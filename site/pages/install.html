@@ -5,7 +5,7 @@
 <p>[[Supply a private configuration and persistent outbox before collecting. Limit metrics access to trusted clients. || 采集前请提供私有配置与持久化队列，并限制指标端口的访问范围。]]</p>
 </div>
 <div class="hero-tools"><a class="button" href="{{repo}}/releases/tag/v{{version}}">v{{version}} ↗</a></div>
-<nav class="hero-views" data-tabs aria-label="[[Ways to install || 安装方式]]"><a href="#wheel">[[Verified wheel || 已验签的 wheel]]</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#monitoring">[[Monitoring || 监控]]</a></nav>
+<nav class="hero-views" data-tabs aria-label="[[Ways to install || 安装方式]]"><a href="#wheel">[[Verified wheel || 已验签的 wheel]]</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#billing">[[Billing || 出账单]]</a><a href="#monitoring">[[Monitoring || 监控]]</a></nav>
 </section>
 <main class="wrap glass">
 <section class="panel" id="wheel">
@@ -47,6 +47,29 @@ helm upgrade --install bifurcate bifurcate/bifurcate --namespace metering --crea
 <h2>PyPI</h2>
 <p><span class="pill warn">[[Not published yet || 尚未发布]]</span></p>
 <p>[[Pending PyPI publisher authorization. Use the verified wheel until the package is listed. || PyPI 发布授权待完成，当前请使用已验签的 wheel。]] <a href="#wheel">[[Verified wheel || 已验签的 wheel]]</a></p>
+</section>
+<section class="panel" id="billing">
+<h2>[[Make your first bill || 出第一张账单]]</h2>
+<p>[[The billing service comes with the collector from version 0.7.0. This installs it from source: || 计费服务从 0.7.0 起与采集器一起安装。从源码安装：]]</p>
+<pre><code>uv tool install git+https://github.com/biziops/bifurcate</code></pre>
+<h3>[[1. Write down your prices || 1. 写下单价]]</h3>
+<p>[[Save as prices.json. Here a core-hour costs 0.20, and the collector measures in core-seconds. A meter without a price stops the bill; a free one needs the price 0. || 保存为 prices.json。这里每核时 0.20，采集器按核秒计量。有用量但没写单价的计量项会让出账停下，免费的请写单价 0。]]</p>
+<pre><code>{{prices}}</code></pre>
+<h3>[[2. Start the service || 2. 启动服务]]</h3>
+<p>[[One token lets the collector send usage. The other, for you alone, reads and issues bills. || 一个令牌给采集器发送用量，另一个只给你自己，用来查看和出账。]]</p>
+<pre><code>(umask 077; openssl rand -hex 32 &gt; collector.token; openssl rand -hex 32 &gt; owner.token)
+bifurcate-billing --prices prices.json --database billing.db \
+  --collector-token collector.token --owner-token owner.token</code></pre>
+<h3>[[3. Connect the collector || 3. 接上采集器]]</h3>
+<p>[[Add this to the collector configuration and point BIRFUCATE_USAGE_TOKEN_PATH at collector.token. Only the tenants you list are sent. || 加到采集器配置里，并让 BIRFUCATE_USAGE_TOKEN_PATH 指向 collector.token。只发送列出的租户。]]</p>
+<pre><code>"occupancySink": {"enabled": true, "url": "http://localhost:9792/usage-events", "allowedTenants": ["customer-a"]}</code></pre>
+<h3>[[4. Look, then issue || 4. 先看再出账]]</h3>
+<p>[[The first command changes nothing. The second fixes the bill; repeating it returns the same bill. || 第一条只是预览，第二条正式出账，重复执行会返回同一张账单。]]</p>
+<pre><code>curl -H "Authorization: Bearer $(cat owner.token)" \
+  "http://localhost:9792/bill-lines?tenantRef=customer-a&amp;before=2027-01-01T01:00:00Z"
+curl -H "Authorization: Bearer $(cat owner.token)" http://localhost:9792/bills \
+  -d '{"tenantRef": "customer-a", "before": "2027-01-01T01:00:00Z"}'</code></pre>
+<p>[[The service listens on this computer only. Put HTTPS in front before opening it to a network. It has no taxes, discounts or refunds, and the Helm chart does not include it yet. || 服务默认只在本机可访问，开放到网络前请在前面加 HTTPS。它不处理税、折扣和退款，Helm chart 暂未包含它。]] <a href="{{api}}">[[API reference || 接口文档]]</a></p>
 </section>
 <section class="panel" id="monitoring">
 <h2>[[Monitor the collector || 监控采集器]]</h2>

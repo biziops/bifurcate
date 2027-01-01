@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>API reference | Bifurcate</title>
-<meta name="description" content="What the collector serves, what it sends to your billing service, and what an identity provider may offer.">
+<meta name="description" content="What the collector and the billing service offer, and what an identity provider may add.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://bifurc.org/docs/api/">
 <link rel="alternate" hreflang="en" href="https://bifurc.org/docs/api/">
 <link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/docs/api/">
 <link rel="alternate" hreflang="x-default" href="https://bifurc.org/docs/api/">
 <meta property="og:title" content="API reference | Bifurcate">
-<meta property="og:description" content="What the collector serves, what it sends to your billing service, and what an identity provider may offer.">
+<meta property="og:description" content="What the collector and the billing service offer, and what an identity provider may add.">
 <meta property="og:url" content="https://bifurc.org/docs/api/">
 <meta property="og:type" content="website">
 <link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
 <script src="/boot.js?v=a6ad2aecc4"></script>
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
-<link rel="stylesheet" href="/site.css?v=abaed09e86">
+<link rel="stylesheet" href="/site.css?v=b3ffccfd9b">
 <script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
 <script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
 <script defer src="/site.js?v=1bdd8e6244"></script>
@@ -31,19 +31,19 @@
 <div class="hero-text">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/">Bifurcate</a><i>/</i><span aria-current="page">API</span></nav>
 <h1>API reference</h1>
-<p>What the collector serves, what it sends to your billing service, and what an identity provider may offer.</p>
+<p>What the collector and the billing service offer, and what an identity provider may add.</p>
 </div>
 <div class="hero-tools">
-<a class="button primary" href="/docs/api/openapi.json?v=06d0fc841f">OpenAPI 3.1</a>
+<a class="button primary" href="/docs/api/openapi.json?v=be6ea22071">OpenAPI 3.1</a>
 <a class="button" href="/protocol/">Protocol</a>
 </div>
 </section>
 <main class="wrap glass">
 <h2>All interfaces</h2>
-<div class="card table-card"><table class="directory api"><thead><tr><th>Request</th><th>Purpose</th><th>Provided by</th><th>Status</th></tr></thead><tbody><tr><td><span class="method">POST</span> <code>occupancySink.url</code></td><td>Receive usage events</td><td>Your billing service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method">POST</span> <code>resourceQuotaSink.url</code></td><td>Receive a quota observation</td><td>Your billing service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>/metrics/health</code></td><td>Health gauges</td><td>Collector</td><td><span class="pill">Stable</span></td></tr><tr><td><span class="method get">GET</span> <code>/healthz</code></td><td>The process is running</td><td>Collector</td><td><span class="pill">Stable</span></td></tr><tr><td><span class="method get">GET</span> <code>/readyz</code></td><td>The last collection succeeded</td><td>Collector</td><td><span class="pill">Stable</span></td></tr><tr><td><span class="method get">GET</span> <code>/metrics</code></td><td>Detailed metrics</td><td>Collector</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>/api/v1/browser/query</code></td><td>Latest value of one metric</td><td>Collector</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>bifurcate_applications_endpoint</code></td><td>Applications this person may see</td><td>Your identity provider</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>bifurcate_usage_endpoint</code></td><td>Usage of those applications</td><td>Your identity provider</td><td><span class="pill warn">May change</span></td></tr></tbody></table></div>
+<div class="card table-card"><table class="directory api"><thead><tr><th>Request</th><th>Purpose</th><th>Provided by</th><th>Status</th></tr></thead><tbody><tr><td><span class="method">POST</span> <code>/usage-events</code></td><td>Receive usage events</td><td>Billing service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>/bill-lines</code></td><td>Preview the next bill</td><td>Billing service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method">POST</span> <code>/bills</code></td><td>Issue a bill</td><td>Billing service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>/bills</code></td><td>List the bills of a customer</td><td>Billing service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>/bills/{id}</code></td><td>Read a bill</td><td>Billing service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>/bills/{id}/events</code></td><td>Show the records behind a bill</td><td>Billing service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>/metrics/health</code></td><td>Health gauges</td><td>Collector</td><td><span class="pill">Stable</span></td></tr><tr><td><span class="method get">GET</span> <code>/healthz</code></td><td>The process is running</td><td>Collector</td><td><span class="pill">Stable</span></td></tr><tr><td><span class="method get">GET</span> <code>/readyz</code></td><td>The last collection succeeded</td><td>Collector</td><td><span class="pill">Stable</span></td></tr><tr><td><span class="method get">GET</span> <code>/metrics</code></td><td>Detailed metrics</td><td>Collector</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>/api/v1/browser/query</code></td><td>Latest value of one metric</td><td>Collector</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method">POST</span> <code>resourceQuotaSink.url</code></td><td>Receive a quota observation</td><td>Your capacity service</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>bifurcate_applications_endpoint</code></td><td>Applications this person may see</td><td>Your identity provider</td><td><span class="pill warn">May change</span></td></tr><tr><td><span class="method get">GET</span> <code>bifurcate_usage_endpoint</code></td><td>Usage of those applications</td><td>Your identity provider</td><td><span class="pill warn">May change</span></td></tr></tbody></table></div>
 <p class="note">“May change” covers the draft v0 protocol and collector interfaces that can differ between releases. Names without a slash are settings that hold your own address.</p>
 <h2>Details</h2>
-<div id="reference" data-openapi="/docs/api/openapi.json?v=06d0fc841f"><p class="note" role="status">The reference needs JavaScript. Without it, read the OpenAPI file above.</p></div>
+<div id="reference" data-openapi="/docs/api/openapi.json?v=be6ea22071"><p class="note" role="status">The reference needs JavaScript. Without it, read the OpenAPI file above.</p></div>
 </main>
 <script defer src="/docs/api/vendor/scalar-1.87.0.js"></script>
 <script defer src="/docs/api/reference.js?v=1dab835a7c"></script>

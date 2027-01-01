@@ -9,7 +9,12 @@ Prometheus usage collector with an SQLite outbox. Bifurcate builds a Python whee
     uv tool install ./bifurcate_collector-0.6.0-py3-none-any.whl
     bifurcate-collector --help
 
-Provide a private JSON configuration and writable persistent outbox. Restrict the metrics listener on port 9791 to trusted monitoring clients. Billing and identity run separately.
+Provide a private JSON configuration and writable persistent outbox. Restrict the metrics listener on port 9791 to trusted monitoring clients. Identity and payment run separately.
+
+`bifurcate-billing` receives the collector's events and bills them at the prices
+in a JSON file such as [examples/prices.json](examples/prices.json). It is part of
+the package from version 0.7.0 and never receives payments. See
+[Make your first bill](https://bifurc.org/install/#billing).
 
 Origin: [biziops/identity-gitops](https://github.com/biziops/identity-gitops/tree/9011e58/tools/metering).
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "Bifurcate HTTP interfaces",
     "version": "0.6.0",
-    "description": "Three parties, one usage event format. The **collector** is the program in this repository. The **billing service** and the **identity provider** are yours: this file says what Bifurcate sends them and what it expects back. Interfaces marked *experimental* belong to the draft v0 protocol or may change between releases.",
+    "description": "The **collector** measures and the **billing service** bills; both are in this repository. You can replace the billing service with your own: it only has to receive usage events. The **identity provider** is always yours. Interfaces marked *experimental* belong to the draft v0 protocol or may change between releases.",
     "license": {
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
@@ -18,13 +18,18 @@
   "tags": [
     {
       "name": "billing",
-      "x-displayName": "Your billing service",
-      "description": "Implemented by you. The collector calls these addresses, which you set in its configuration."
+      "x-displayName": "Billing service",
+      "description": "Served by `bifurcate-billing` on port 9792, from version 0.7.0. Amounts and quantities in bills are decimal text, never rounded floats. It takes no payments."
     },
     {
       "name": "collector",
       "x-displayName": "Collector",
       "description": "Served by the collector on port 9791. There is no authentication, so keep the port private."
+    },
+    {
+      "name": "quota",
+      "x-displayName": "Your capacity service",
+      "description": "Optional, implemented by you. The collector calls the address in `resourceQuotaSink.url`."
     },
     {
       "name": "provider",
@@ -36,8 +41,12 @@
     "/usage-events": {
       "servers": [
         {
+          "url": "http://localhost:9792",
+          "description": "Included billing service"
+        },
+        {
           "url": "https://billing.example.org",
-          "description": "Your address, occupancySink.url"
+          "description": "Your own service, set in occupancySink.url"
         }
       ],
       "post": {
@@ -47,7 +56,7 @@
         ],
         "x-scalar-stability": "experimental",
         "summary": "Receive usage events",
-        "description": "The path is yours to choose. Count each `eventId` once and name every event of the request in the answer. After any other answer the collector keeps the events and sends the same IDs again. Collector 0.6.0 delivers CPU and memory occupancy here, without prices.",
+        "description": "The collector calls this. Each `eventId` counts once. All events of a request are recorded, or none. After any answer other than 201 the collector keeps the events and sends the same IDs again. A service of your own may use another path. Collector 0.6.0 and later delivers CPU and memory occupancy here, without prices.",
         "security": [
           {
             "collectorToken": []
@@ -131,30 +140,165 @@
               }
             }
           },
+          "400": {
+            "description": "Malformed event or batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An eventId is already known with other content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Not acknowledged. The same events are sent again."
           }
         }
       }
     },
-    "/quota-observations": {
+    "/bill-lines": {
       "servers": [
         {
-          "url": "https://billing.example.org",
-          "description": "Your address, resourceQuotaSink.url"
+          "url": "http://localhost:9792",
+          "description": "Included billing service"
         }
       ],
-      "post": {
-        "operationId": "receiveQuotaObservation",
+      "get": {
+        "operationId": "previewBill",
         "tags": [
           "billing"
         ],
         "x-scalar-stability": "experimental",
-        "summary": "Receive a quota observation",
-        "description": "One Kubernetes ResourceQuota reading per request. It is an observation of capacity, not usage to bill.",
+        "summary": "Preview the next bill",
+        "description": "Usage that is on no bill yet and ended by `before`, at the current prices. Changes nothing. `unpriced` lists usage that has no price.",
         "security": [
           {
-            "collectorToken": []
+            "ownerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantRef",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "customer-a"
+              ]
+            },
+            "description": "The customer"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "2027-01-01T01:00:00Z"
+              ]
+            },
+            "description": "End of the billing period"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                },
+                "example": {
+                  "tenantRef": "customer-a",
+                  "before": "2027-01-01T01:00:00Z",
+                  "currency": "CNY",
+                  "lines": [
+                    {
+                      "resourceRef": "notes-production",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T01:00:00Z",
+                      "events": 60,
+                      "measured": {
+                        "quantity": "7200",
+                        "unit": "core-second",
+                        "per": "3600"
+                      },
+                      "quantity": "2",
+                      "unit": "core-hour",
+                      "unitPrice": "0.2",
+                      "amount": "0.40"
+                    }
+                  ],
+                  "total": "0.40",
+                  "unpriced": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing tenant or time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bills": {
+      "servers": [
+        {
+          "url": "http://localhost:9792",
+          "description": "Included billing service"
+        }
+      ],
+      "post": {
+        "operationId": "issueBill",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Issue a bill",
+        "description": "Fixes the lines of the preview and marks their events as billed. The same tenant and `before` always return the same bill. Usage that arrives late goes on the next one.",
+        "security": [
+          {
+            "ownerToken": []
           }
         ],
         "requestBody": {
@@ -162,17 +306,445 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QuotaObservation"
+                "type": "object",
+                "required": [
+                  "tenantRef",
+                  "before"
+                ],
+                "properties": {
+                  "tenantRef": {
+                    "type": "string"
+                  },
+                  "before": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              "example": {
+                "tenantRef": "customer-a",
+                "before": "2027-01-01T01:00:00Z"
               }
             }
           }
         },
         "responses": {
-          "2XX": {
-            "description": "Recorded"
+          "201": {
+            "description": "The new bill",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                },
+                "example": {
+                  "id": "1",
+                  "issuedAt": "2027-01-01T02:00:00Z",
+                  "tenantRef": "customer-a",
+                  "before": "2027-01-01T01:00:00Z",
+                  "currency": "CNY",
+                  "lines": [
+                    {
+                      "resourceRef": "notes-production",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T01:00:00Z",
+                      "events": 60,
+                      "measured": {
+                        "quantity": "7200",
+                        "unit": "core-second",
+                        "per": "3600"
+                      },
+                      "quantity": "2",
+                      "unit": "core-hour",
+                      "unitPrice": "0.2",
+                      "amount": "0.40"
+                    }
+                  ],
+                  "total": "0.40"
+                }
+              }
+            }
           },
-          "default": {
-            "description": "Not acknowledged. It is sent again."
+          "200": {
+            "description": "The bill was issued before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                },
+                "example": {
+                  "id": "1",
+                  "issuedAt": "2027-01-01T02:00:00Z",
+                  "tenantRef": "customer-a",
+                  "before": "2027-01-01T01:00:00Z",
+                  "currency": "CNY",
+                  "lines": [
+                    {
+                      "resourceRef": "notes-production",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T01:00:00Z",
+                      "events": 60,
+                      "measured": {
+                        "quantity": "7200",
+                        "unit": "core-second",
+                        "per": "3600"
+                      },
+                      "quantity": "2",
+                      "unit": "core-hour",
+                      "unitPrice": "0.2",
+                      "amount": "0.40"
+                    }
+                  ],
+                  "total": "0.40"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The period is not over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to bill, or a price is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listBills",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "List the bills of a customer",
+        "description": "Without their lines, oldest first, 1,000 at a time.",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantRef",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "customer-a"
+              ]
+            },
+            "description": "The customer"
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "`next` of the previous answer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bills",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "bills",
+                    "next"
+                  ],
+                  "properties": {
+                    "bills": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "bills": [
+                    {
+                      "id": "1",
+                      "issuedAt": "2027-01-01T02:00:00Z",
+                      "tenantRef": "customer-a",
+                      "before": "2027-01-01T01:00:00Z",
+                      "currency": "CNY",
+                      "total": "0.40"
+                    }
+                  ],
+                  "next": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bills/{id}": {
+      "servers": [
+        {
+          "url": "http://localhost:9792",
+          "description": "Included billing service"
+        }
+      ],
+      "get": {
+        "operationId": "getBill",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Read a bill",
+        "description": "As it was issued.",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bill",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                },
+                "example": {
+                  "id": "1",
+                  "issuedAt": "2027-01-01T02:00:00Z",
+                  "tenantRef": "customer-a",
+                  "before": "2027-01-01T01:00:00Z",
+                  "currency": "CNY",
+                  "lines": [
+                    {
+                      "resourceRef": "notes-production",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T01:00:00Z",
+                      "events": 60,
+                      "measured": {
+                        "quantity": "7200",
+                        "unit": "core-second",
+                        "per": "3600"
+                      },
+                      "quantity": "2",
+                      "unit": "core-hour",
+                      "unitPrice": "0.2",
+                      "amount": "0.40"
+                    }
+                  ],
+                  "total": "0.40"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bill",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bills/{id}/events": {
+      "servers": [
+        {
+          "url": "http://localhost:9792",
+          "description": "Included billing service"
+        }
+      ],
+      "get": {
+        "operationId": "listBillEvents",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Show the records behind a bill",
+        "description": "Every usage event on the bill, 1,000 at a time. Adding them up gives the lines.",
+        "security": [
+          {
+            "ownerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "`next` of the previous answer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "events",
+                    "next"
+                  ],
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UsageEvent"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "example": {
+                  "events": [
+                    {
+                      "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+                      "tenantRef": "customer-a",
+                      "resourceRef": "notes-production",
+                      "serviceClass": "compute.workload.v1",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "quantity": 120,
+                      "unit": "core-second",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T00:01:00Z",
+                      "regionRef": "meter-source",
+                      "sourceOperationId": "birfucate:a96c6e3b512bf07b24f50c4ea8db1a0b",
+                      "observedAt": "2027-01-01T00:01:00Z",
+                      "schemaVersion": "usage.re8ch.com/v1",
+                      "dimensions": {
+                        "gauge": 2,
+                        "durationSeconds": 60,
+                        "resourceType": "namespace-cpu",
+                        "purpose": "workload-runtime"
+                      },
+                      "pricingApplied": false,
+                      "accountingPosted": false
+                    }
+                  ],
+                  "next": null
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bill",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -478,6 +1050,46 @@
           }
         }
       }
+    },
+    "/quota-observations": {
+      "servers": [
+        {
+          "url": "https://billing.example.org",
+          "description": "Your address, resourceQuotaSink.url"
+        }
+      ],
+      "post": {
+        "operationId": "receiveQuotaObservation",
+        "tags": [
+          "quota"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Receive a quota observation",
+        "description": "One Kubernetes ResourceQuota reading per request. It is an observation of capacity, not usage to bill, and the included billing service does not take it.",
+        "security": [
+          {
+            "collectorToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotaObservation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Recorded"
+          },
+          "default": {
+            "description": "Not acknowledged. It is sent again."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -491,6 +1103,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The person's access token from sign-in"
+      },
+      "ownerToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token that only you hold"
       }
     },
     "schemas": {
@@ -686,6 +1303,151 @@
         ],
         "properties": {
           "status": {
+            "type": "string"
+          }
+        }
+      },
+      "BillLine": {
+        "type": "object",
+        "required": [
+          "resourceRef",
+          "meter",
+          "periodStart",
+          "periodEnd",
+          "events",
+          "measured",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "amount"
+        ],
+        "properties": {
+          "resourceRef": {
+            "type": "string"
+          },
+          "meter": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "events": {
+            "type": "integer",
+            "description": "Number of records behind the line"
+          },
+          "measured": {
+            "type": "object",
+            "description": "The exact sum, its unit, and how many of them make one billed unit"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "In billed units, rounded to six decimals for display"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string",
+            "description": "Your price"
+          },
+          "amount": {
+            "type": "string",
+            "description": "measured.quantity × unitPrice ÷ measured.per, rounded once"
+          }
+        }
+      },
+      "Draft": {
+        "type": "object",
+        "required": [
+          "tenantRef",
+          "before",
+          "currency",
+          "lines",
+          "total",
+          "unpriced"
+        ],
+        "properties": {
+          "tenantRef": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillLine"
+            }
+          },
+          "total": {
+            "type": "string",
+            "description": "Sum of the amounts"
+          },
+          "unpriced": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Bill": {
+        "type": "object",
+        "required": [
+          "id",
+          "issuedAt",
+          "tenantRef",
+          "before",
+          "currency",
+          "lines",
+          "total"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenantRef": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillLine"
+            }
+          },
+          "total": {
+            "type": "string",
+            "description": "Sum of the amounts"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
             "type": "string"
           }
         }

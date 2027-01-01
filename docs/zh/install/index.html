@@ -18,7 +18,7 @@
 <script src="/boot.js?v=a6ad2aecc4"></script>
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
-<link rel="stylesheet" href="/site.css?v=abaed09e86">
+<link rel="stylesheet" href="/site.css?v=b3ffccfd9b">
 <script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
 <script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
 <script defer src="/site.js?v=1bdd8e6244"></script>
@@ -34,7 +34,7 @@
 <p>采集前请提供私有配置与持久化队列，并限制指标端口的访问范围。</p>
 </div>
 <div class="hero-tools"><a class="button" href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">v0.6.0 ↗</a></div>
-<nav class="hero-views" data-tabs aria-label="安装方式"><a href="#wheel">已验签的 wheel</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#monitoring">监控</a></nav>
+<nav class="hero-views" data-tabs aria-label="安装方式"><a href="#wheel">已验签的 wheel</a><a href="#homebrew">Homebrew</a><a href="#apt">APT</a><a href="#helm">Helm</a><a href="#pypi">PyPI</a><a href="#billing">出账单</a><a href="#monitoring">监控</a></nav>
 </section>
 <main class="wrap glass">
 <section class="panel" id="wheel">
@@ -76,6 +76,35 @@ helm upgrade --install bifurcate bifurcate/bifurcate --namespace metering --crea
 <h2>PyPI</h2>
 <p><span class="pill warn">尚未发布</span></p>
 <p>PyPI 发布授权待完成，当前请使用已验签的 wheel。 <a href="#wheel">已验签的 wheel</a></p>
+</section>
+<section class="panel" id="billing">
+<h2>出第一张账单</h2>
+<p>计费服务从 0.7.0 起与采集器一起安装。从源码安装：</p>
+<pre><code>uv tool install git+https://github.com/biziops/bifurcate</code></pre>
+<h3>1. 写下单价</h3>
+<p>保存为 prices.json。这里每核时 0.20，采集器按核秒计量。有用量但没写单价的计量项会让出账停下，免费的请写单价 0。</p>
+<pre><code>{
+  "currency": "CNY",
+  "decimals": 2,
+  "prices": {
+    "occupancy.tenant-namespace-cpu-request": {"unit": "core-second", "per": 3600, "billedUnit": "core-hour", "price": "0.20"}
+  }
+}</code></pre>
+<h3>2. 启动服务</h3>
+<p>一个令牌给采集器发送用量，另一个只给你自己，用来查看和出账。</p>
+<pre><code>(umask 077; openssl rand -hex 32 &gt; collector.token; openssl rand -hex 32 &gt; owner.token)
+bifurcate-billing --prices prices.json --database billing.db \
+  --collector-token collector.token --owner-token owner.token</code></pre>
+<h3>3. 接上采集器</h3>
+<p>加到采集器配置里，并让 BIRFUCATE_USAGE_TOKEN_PATH 指向 collector.token。只发送列出的租户。</p>
+<pre><code>"occupancySink": {"enabled": true, "url": "http://localhost:9792/usage-events", "allowedTenants": ["customer-a"]}</code></pre>
+<h3>4. 先看再出账</h3>
+<p>第一条只是预览，第二条正式出账，重复执行会返回同一张账单。</p>
+<pre><code>curl -H "Authorization: Bearer $(cat owner.token)" \
+  "http://localhost:9792/bill-lines?tenantRef=customer-a&amp;before=2027-01-01T01:00:00Z"
+curl -H "Authorization: Bearer $(cat owner.token)" http://localhost:9792/bills \
+  -d '{"tenantRef": "customer-a", "before": "2027-01-01T01:00:00Z"}'</code></pre>
+<p>服务默认只在本机可访问，开放到网络前请在前面加 HTTPS。它不处理税、折扣和退款，Helm chart 暂未包含它。 <a href="/zh/docs/api/">接口文档</a></p>
 </section>
 <section class="panel" id="monitoring">
 <h2>监控采集器</h2>

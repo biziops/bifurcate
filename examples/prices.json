@@ -1,0 +1,7 @@
+{
+  "currency": "CNY",
+  "decimals": 2,
+  "prices": {
+    "occupancy.tenant-namespace-cpu-request": {"unit": "core-second", "per": 3600, "billedUnit": "core-hour", "price": "0.20"}
+  }
+}

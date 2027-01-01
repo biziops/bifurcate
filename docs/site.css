@@ -56,6 +56,7 @@ main h2:where(:not(#reference *)){margin:32px 0 12px}
 main>h2:first-child,.panel>h2{margin-top:0}
 .panel>p{max-width:76ch;color:var(--muted)}
 .panel>*+*{margin-top:12px}
+.panel>h3{margin-top:24px}
 
 /* Controls and tags */
 .button,button:where(:not(#reference *)){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;border:1px solid var(--glass-edge);border-radius:9px;

@@ -15,4 +15,5 @@ apt-get "${opts[@]}" update --error-on=any
 apt-get "${opts[@]}" install -y "bifurcate-collector=$1"
 test "$(dpkg-query -W -f='${Version}' bifurcate-collector)" = "$1"
 bifurcate-collector --help
+bifurcate-billing --help
 END
