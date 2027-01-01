@@ -32,3 +32,4 @@ li{border-top:1px solid var(--line);padding:16px 0}
 li strong{display:block;overflow-wrap:anywhere}
 li span{display:block;color:var(--soft);font-variant-numeric:tabular-nums}
 li a{margin-right:16px}
+form h2{font-size:20px;margin:12px 0 0}

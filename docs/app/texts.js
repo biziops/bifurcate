@@ -1,10 +1,10 @@
 export const texts = {
   en: {
-    pageTitle: 'Sign in', title: 'Sign in with your own provider',
-    intro: 'Enter the address of your OpenID Connect provider. Your browser talks to it directly.',
+    pageTitle: 'Sign in', title: 'Sign in',
+    intro: 'Use BiziOps or any OpenID Connect provider. Your browser talks to it directly.',
     issuer: 'Provider address (issuer)', advanced: 'I have a client ID', clientId: 'Client ID',
     clientHelp: 'Only needed if your provider does not register clients by itself. Register a public client with PKCE and this redirect address:',
-    submit: 'Continue', forget: 'Forget the saved client ID', continueWith: 'Continue with ',
+    submit: 'Continue', forget: 'Forget the saved client ID', continueWith: 'Continue with ', or: 'Or use your own provider',
     privacy: 'This site has no login server and stores no tokens. Reloading the page signs you out here.',
     protocol: 'What a provider must support', provider: 'Provider', subject: 'Account ID', signOut: 'Sign out of this page',
     account: 'Your account', apps: 'Your applications', open: 'Open', manage: 'Manage',
@@ -25,11 +25,11 @@ export const texts = {
     failed: 'Sign-in failed. Please try again.',
   },
   zh: {
-    pageTitle: '登录', title: '用你自己的身份服务登录',
-    intro: '填写你的 OpenID Connect 身份服务地址，浏览器会直接与它通信。',
+    pageTitle: '登录', title: '登录',
+    intro: '可以用 BiziOps，也可以用任何 OpenID Connect 身份服务，浏览器会直接与它通信。',
     issuer: '身份服务地址（issuer）', advanced: '我有客户端 ID', clientId: '客户端 ID',
     clientHelp: '仅当身份服务不能自动登记客户端时需要。请登记一个使用 PKCE 的公开客户端，回调地址为：',
-    submit: '继续', forget: '清除已保存的客户端 ID', continueWith: '使用 ',
+    submit: '继续', forget: '清除已保存的客户端 ID', continueWith: '使用 ', or: '或使用你自己的身份服务',
     privacy: '本站没有登录服务器，也不保存令牌。刷新页面即在本页退出。',
     protocol: '身份服务需要满足的协议', provider: '身份服务', subject: '账号 ID', signOut: '退出本页',
     account: '你的账号', apps: '你的应用', open: '打开', manage: '管理',

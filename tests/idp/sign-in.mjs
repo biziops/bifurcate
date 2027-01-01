@@ -61,6 +61,8 @@ const hosts = {
   'register.test': provider('register.test', { features: { registration: { enabled: true } } }),
   // Only knows a client its owner entered by hand.
   'manual.test': provider('manual.test', { clients: [{ client_id: 'by-hand', token_endpoint_auth_method: 'none', redirect_uris: ['https://bifurc.org/app/'] }] }),
+  // Stands in for the provider behind the preset button, with the registration it has there.
+  'bzops.net': provider('bzops.net', { clients: [{ client_id: 'bifurc-web', token_endpoint_auth_method: 'none', redirect_uris: ['https://bifurc.org/app/'] }] }),
 };
 
 let attack = '';
@@ -201,6 +203,11 @@ try {
     await page.goto(app + '?code=x&state=y');
     assert.match(await alert(page), /expired/);
     assert.equal(page.url(), app);
+  }));
+  await check('preset button', () => open(async (page) => {
+    await page.locator('[data-presets] button').click();
+    assert.equal(await name(page), 'Ada of bzops.net');
+    assert.equal(await page.locator('[data-issuer]').textContent(), 'https://bzops.net');
   }));
   await check('unreachable provider', () => open(async (page) => {
     await enter(page, 'nobody.test');
