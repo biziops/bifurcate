@@ -1,0 +1,695 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Bifurcate HTTP interfaces",
+    "version": "0.6.0",
+    "description": "Three parties, one usage event format. The **collector** is the program in this repository. The **billing service** and the **identity provider** are yours: this file says what Bifurcate sends them and what it expects back. Interfaces marked *experimental* belong to the draft v0 protocol or may change between releases.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:9791",
+      "description": "Collector, on a private network"
+    }
+  ],
+  "tags": [
+    {
+      "name": "billing",
+      "x-displayName": "Your billing service",
+      "description": "Implemented by you. The collector calls these addresses, which you set in its configuration."
+    },
+    {
+      "name": "collector",
+      "x-displayName": "Collector",
+      "description": "Served by the collector on port 9791. There is no authentication, so keep the port private."
+    },
+    {
+      "name": "provider",
+      "x-displayName": "Your identity provider",
+      "description": "Optional. Called by the bifurc.org sign-in page with the person's access token."
+    }
+  ],
+  "paths": {
+    "/usage-events": {
+      "servers": [
+        {
+          "url": "https://billing.example.org",
+          "description": "Your address, occupancySink.url"
+        }
+      ],
+      "post": {
+        "operationId": "receiveUsageEvents",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Receive usage events",
+        "description": "The path is yours to choose. Count each `eventId` once and name every event of the request in the answer. After any other answer the collector keeps the events and sends the same IDs again. Collector 0.6.0 delivers CPU and memory occupancy here, without prices.",
+        "security": [
+          {
+            "collectorToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "events"
+                ],
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "$ref": "#/components/schemas/UsageEvent"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "events": [
+                  {
+                    "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+                    "tenantRef": "customer-a",
+                    "resourceRef": "notes-production",
+                    "serviceClass": "compute.workload.v1",
+                    "meter": "occupancy.tenant-namespace-cpu-request",
+                    "quantity": 120,
+                    "unit": "core-second",
+                    "periodStart": "2027-01-01T00:00:00Z",
+                    "periodEnd": "2027-01-01T00:01:00Z",
+                    "regionRef": "meter-source",
+                    "sourceOperationId": "birfucate:a96c6e3b512bf07b24f50c4ea8db1a0b",
+                    "observedAt": "2027-01-01T00:01:00Z",
+                    "schemaVersion": "usage.re8ch.com/v1",
+                    "dimensions": {
+                      "gauge": 2,
+                      "durationSeconds": 60,
+                      "resourceType": "namespace-cpu",
+                      "purpose": "workload-runtime"
+                    },
+                    "pricingApplied": false,
+                    "accountingPosted": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Every event was recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "accepted"
+                  ],
+                  "properties": {
+                    "accepted": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Exactly the event IDs of the request"
+                    }
+                  }
+                },
+                "example": {
+                  "accepted": [
+                    "ue_a96c6e3b512bf07b24f50c4ea8db1a0b"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not acknowledged. The same events are sent again."
+          }
+        }
+      }
+    },
+    "/quota-observations": {
+      "servers": [
+        {
+          "url": "https://billing.example.org",
+          "description": "Your address, resourceQuotaSink.url"
+        }
+      ],
+      "post": {
+        "operationId": "receiveQuotaObservation",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Receive a quota observation",
+        "description": "One Kubernetes ResourceQuota reading per request. It is an observation of capacity, not usage to bill.",
+        "security": [
+          {
+            "collectorToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotaObservation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Recorded"
+          },
+          "default": {
+            "description": "Not acknowledged. It is sent again."
+          }
+        }
+      }
+    },
+    "/metrics/health": {
+      "get": {
+        "operationId": "getHealthMetrics",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "stable",
+        "summary": "Health gauges",
+        "description": "Prometheus text without tenant details. Scrape this one.",
+        "responses": {
+          "200": {
+            "description": "Four gauges",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "bifurcate_collector_ready 1\nbifurcate_outbox_pending_events 0\nbifurcate_occupancy_pending_events 0\nbifurcate_resource_quota_pending_events 0\n"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "getLiveness",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "stable",
+        "summary": "The process is running",
+        "responses": {
+          "200": {
+            "description": "Running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                },
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadiness",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "stable",
+        "summary": "The last collection succeeded",
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                },
+                "example": {
+                  "status": "ready"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No successful collection yet, or the last one failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                },
+                "example": {
+                  "status": "not-ready"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "getMetrics",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Detailed metrics",
+        "description": "Contains tenant names and amounts. Answers 404 when `BIFURCATE_HEALTH_ONLY=1`. Metric names may change.",
+        "responses": {
+          "200": {
+            "description": "Prometheus text",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Turned off"
+          }
+        }
+      }
+    },
+    "/api/v1/browser/query": {
+      "get": {
+        "operationId": "queryMetric",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Latest value of one metric",
+        "description": "Off unless `browserAPI.enabled` is set. Returns tenant data.",
+        "parameters": [
+          {
+            "name": "metric",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "birfucate_bifurcation_fanout",
+                "birfucate_bifurcation_intensity",
+                "birfucate_bifurcation_occurrences_total",
+                "birfucate_bifurcation_score_total",
+                "birfucate_metered_cost_total",
+                "birfucate_occupancy_current",
+                "birfucate_occupancy_units_total",
+                "birfucate_tenant_cost_total",
+                "birfucate_tenant_resource_count",
+                "birfucate_unallocated_cost_total",
+                "birfucate_usage_total"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A Prometheus instant vector",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "resultType": "vector",
+                    "result": []
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The metric is not in the list"
+          },
+          "404": {
+            "description": "Turned off"
+          },
+          "502": {
+            "description": "Prometheus could not be read"
+          }
+        }
+      }
+    },
+    "/bifurcate/applications": {
+      "servers": [
+        {
+          "url": "https://id.example.org",
+          "description": "Your address, bifurcate_applications_endpoint"
+        }
+      ],
+      "get": {
+        "operationId": "listApplications",
+        "tags": [
+          "provider"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Applications this person may see",
+        "description": "Announce the address in the OpenID configuration. It must use HTTPS, allow requests from the site (CORS) and not redirect.",
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "applications"
+                  ],
+                  "properties": {
+                    "applications": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Application"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "applications": [
+                    {
+                      "id": "notes-production",
+                      "name": "Notes",
+                      "url": "https://notes.example.org",
+                      "manage_url": "https://id.example.org/apps/notes-production"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bifurcate/usage": {
+      "servers": [
+        {
+          "url": "https://id.example.org",
+          "description": "Your address, bifurcate_usage_endpoint"
+        }
+      ],
+      "get": {
+        "operationId": "listUsage",
+        "tags": [
+          "provider"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "Usage of those applications",
+        "description": "The same event format the collector sends.",
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usage events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "events"
+                  ],
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UsageEvent"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "events": [
+                    {
+                      "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+                      "tenantRef": "customer-a",
+                      "resourceRef": "notes-production",
+                      "serviceClass": "compute.workload.v1",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "quantity": 120,
+                      "unit": "core-second",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T00:01:00Z",
+                      "regionRef": "meter-source",
+                      "sourceOperationId": "birfucate:a96c6e3b512bf07b24f50c4ea8db1a0b",
+                      "observedAt": "2027-01-01T00:01:00Z",
+                      "schemaVersion": "usage.re8ch.com/v1",
+                      "dimensions": {
+                        "gauge": 2,
+                        "durationSeconds": 60,
+                        "resourceType": "namespace-cpu",
+                        "purpose": "workload-runtime"
+                      },
+                      "pricingApplied": false,
+                      "accountingPosted": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "collectorToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token mounted into the collector"
+      },
+      "accessToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The person's access token from sign-in"
+      }
+    },
+    "schemas": {
+      "UsageEvent": {
+        "title": "Bifurcate usage event (draft v0)",
+        "description": "A measured quantity over a period.",
+        "type": "object",
+        "required": [
+          "eventId",
+          "resourceRef",
+          "meter",
+          "quantity",
+          "unit",
+          "periodStart",
+          "periodEnd"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "type": "string",
+            "description": "Collector 0.6.0 sends usage.re8ch.com/v1."
+          },
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Same ID, same content. Counted once."
+          },
+          "tenantRef": {
+            "type": "string",
+            "description": "Who used it, as the provider names its tenants."
+          },
+          "resourceRef": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What was used. Equals the application id in an application list."
+          },
+          "serviceClass": {
+            "type": "string",
+            "description": "Kind of service, such as compute.workload.v1."
+          },
+          "regionRef": {
+            "type": "string",
+            "description": "Region or source of the measurement."
+          },
+          "meter": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What is measured."
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The measured amount, zero or more."
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Unit of the quantity."
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the measured period."
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the measured period."
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the quantity was observed."
+          },
+          "sourceOperationId": {
+            "type": "string",
+            "description": "The operation at the source that produced the event."
+          },
+          "dimensions": {
+            "type": "object",
+            "description": "Further details, such as the resource type."
+          },
+          "pricingApplied": {
+            "type": "boolean",
+            "description": "Whether a price was applied."
+          },
+          "accountingPosted": {
+            "type": "boolean",
+            "description": "Whether the event was posted to accounts."
+          },
+          "cost": {
+            "type": "number",
+            "description": "Only when pricingApplied is true. An amount to bill, not a payment."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Currency of the cost."
+          }
+        }
+      },
+      "QuotaObservation": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "evidence",
+          "resource",
+          "meter",
+          "unit",
+          "capacity",
+          "used",
+          "observed"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "description": "`resource-quota:` and the evidence digest"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "SHA-256 of the other fields"
+          },
+          "resource": {
+            "type": "string",
+            "examples": [
+              "k8s://example/namespaces/notes-production/resourcequotas/default"
+            ]
+          },
+          "meter": {
+            "type": "string",
+            "examples": [
+              "requests.cpu"
+            ]
+          },
+          "unit": {
+            "enum": [
+              "core",
+              "byte",
+              "count"
+            ]
+          },
+          "capacity": {
+            "type": "string",
+            "description": "Decimal number as text",
+            "examples": [
+              "8"
+            ]
+          },
+          "used": {
+            "type": "string",
+            "description": "Decimal number as text",
+            "examples": [
+              "2"
+            ]
+          },
+          "observed": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant": {
+            "type": "string",
+            "description": "Only if the namespace is mapped to a tenant"
+          }
+        }
+      },
+      "Application": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Equals `resourceRef` in usage events"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Shown only if HTTPS"
+          },
+          "manage_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Shown only if HTTPS"
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

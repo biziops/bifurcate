@@ -1,0 +1,154 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "[[Bifurcate HTTP interfaces || Bifurcate HTTP 接口]]",
+    "version": "{{version}}",
+    "description": "[[Three parties, one usage event format. The **collector** is the program in this repository. The **billing service** and the **identity provider** are yours: this file says what Bifurcate sends them and what it expects back. Interfaces marked *experimental* belong to the draft v0 protocol or may change between releases. || 三方共用一种用量事件格式。**采集器**是本仓库里的程序；**计费服务**和**身份服务**由你提供，这里写的是 Bifurcate 会发什么、期望收到什么。标为 *experimental* 的接口属于草案 v0，或在版本之间可能变化。]]",
+    "license": {"name": "Apache-2.0", "identifier": "Apache-2.0"}
+  },
+  "servers": [{"url": "http://localhost:9791", "description": "[[Collector, on a private network || 采集器，仅限内网]]"}],
+  "tags": [
+    {"name": "billing", "x-displayName": "[[Your billing service || 你的计费服务]]", "description": "[[Implemented by you. The collector calls these addresses, which you set in its configuration. || 由你实现。采集器会调用这些地址，地址写在采集器配置里。]]"},
+    {"name": "collector", "x-displayName": "[[Collector || 采集器]]", "description": "[[Served by the collector on port 9791. There is no authentication, so keep the port private. || 由采集器在 9791 端口提供。接口没有身份验证，端口不要对外开放。]]"},
+    {"name": "provider", "x-displayName": "[[Your identity provider || 你的身份服务]]", "description": "[[Optional. Called by the bifurc.org sign-in page with the person's access token. || 可选。由 bifurc.org 登录页携带用户的访问令牌调用。]]"}
+  ],
+  "paths": {
+    "/usage-events": {
+      "servers": [{"url": "https://billing.example.org", "description": "[[Your address, occupancySink.url || 你的地址，即 occupancySink.url]]"}],
+      "post": {
+        "operationId": "receiveUsageEvents", "tags": ["billing"], "x-scalar-stability": "experimental",
+        "summary": "[[Receive usage events || 接收用量事件]]",
+        "description": "[[The path is yours to choose. Count each `eventId` once and name every event of the request in the answer. After any other answer the collector keeps the events and sends the same IDs again. Collector 0.6.0 delivers CPU and memory occupancy here, without prices. || 路径由你决定。每个 `eventId` 只计一次，并在返回里列出请求中的每个事件。返回其他内容时，采集器会保留事件，用相同的 ID 重发。采集器 0.6.0 在这里投递 CPU 和内存占用，不带价格。]]",
+        "security": [{"collectorToken": []}],
+        "requestBody": {"required": true, "content": {"application/json": {
+          "schema": {"type": "object", "required": ["events"], "properties": {"events": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"$ref": "#/components/schemas/UsageEvent"}}}},
+          "example": {"events": ["{{event}}"]}}}},
+        "responses": {
+          "201": {"description": "[[Every event was recorded || 所有事件都已记录]]", "content": {"application/json": {
+            "schema": {"type": "object", "required": ["accepted"], "properties": {"accepted": {"type": "array", "items": {"type": "string"}, "description": "[[Exactly the event IDs of the request || 与请求中的事件 ID 完全一致]]"}}},
+            "example": {"accepted": ["{{eventId}}"]}}}},
+          "default": {"description": "[[Not acknowledged. The same events are sent again. || 未确认，相同的事件会重发。]]"}
+        }
+      }
+    },
+    "/quota-observations": {
+      "servers": [{"url": "https://billing.example.org", "description": "[[Your address, resourceQuotaSink.url || 你的地址，即 resourceQuotaSink.url]]"}],
+      "post": {
+        "operationId": "receiveQuotaObservation", "tags": ["billing"], "x-scalar-stability": "experimental",
+        "summary": "[[Receive a quota observation || 接收配额观测]]",
+        "description": "[[One Kubernetes ResourceQuota reading per request. It is an observation of capacity, not usage to bill. || 每个请求带一条 Kubernetes ResourceQuota 读数。这是容量观测，不是要计费的用量。]]",
+        "security": [{"collectorToken": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QuotaObservation"}}}},
+        "responses": {
+          "2XX": {"description": "[[Recorded || 已记录]]"},
+          "default": {"description": "[[Not acknowledged. It is sent again. || 未确认，会重发。]]"}
+        }
+      }
+    },
+    "/metrics/health": {
+      "get": {
+        "operationId": "getHealthMetrics", "tags": ["collector"], "x-scalar-stability": "stable",
+        "summary": "[[Health gauges || 健康指标]]",
+        "description": "[[Prometheus text without tenant details. Scrape this one. || Prometheus 文本，不含租户明细。监控请抓取这个地址。]]",
+        "responses": {"200": {"description": "[[Four gauges || 四个指标]]", "content": {"text/plain": {"schema": {"type": "string"}, "example": "bifurcate_collector_ready 1\nbifurcate_outbox_pending_events 0\nbifurcate_occupancy_pending_events 0\nbifurcate_resource_quota_pending_events 0\n"}}}}
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "getLiveness", "tags": ["collector"], "x-scalar-stability": "stable", "summary": "[[The process is running || 进程是否在运行]]",
+        "responses": {"200": {"description": "[[Running || 运行中]]", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Status"}, "example": {"status": "ok"}}}}}
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadiness", "tags": ["collector"], "x-scalar-stability": "stable", "summary": "[[The last collection succeeded || 最近一次采集是否成功]]",
+        "responses": {
+          "200": {"description": "[[Ready || 就绪]]", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Status"}, "example": {"status": "ready"}}}},
+          "503": {"description": "[[No successful collection yet, or the last one failed || 尚未成功采集，或最近一次失败]]", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Status"}, "example": {"status": "not-ready"}}}}
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "getMetrics", "tags": ["collector"], "x-scalar-stability": "experimental",
+        "summary": "[[Detailed metrics || 明细指标]]",
+        "description": "[[Contains tenant names and amounts. Answers 404 when `BIFURCATE_HEALTH_ONLY=1`. Metric names may change. || 含租户名称和金额。设置 `BIFURCATE_HEALTH_ONLY=1` 时返回 404。指标名称可能变化。]]",
+        "responses": {
+          "200": {"description": "[[Prometheus text || Prometheus 文本]]", "content": {"text/plain": {"schema": {"type": "string"}}}},
+          "404": {"description": "[[Turned off || 已关闭]]"}
+        }
+      }
+    },
+    "/api/v1/browser/query": {
+      "get": {
+        "operationId": "queryMetric", "tags": ["collector"], "x-scalar-stability": "experimental",
+        "summary": "[[Latest value of one metric || 读取一个指标的最新值]]",
+        "description": "[[Off unless `browserAPI.enabled` is set. Returns tenant data. || 默认关闭，需设置 `browserAPI.enabled`。返回内容含租户数据。]]",
+        "parameters": [{"name": "metric", "in": "query", "required": true, "schema": {"type": "string", "enum": ["birfucate_bifurcation_fanout", "birfucate_bifurcation_intensity", "birfucate_bifurcation_occurrences_total", "birfucate_bifurcation_score_total", "birfucate_metered_cost_total", "birfucate_occupancy_current", "birfucate_occupancy_units_total", "birfucate_tenant_cost_total", "birfucate_tenant_resource_count", "birfucate_unallocated_cost_total", "birfucate_usage_total"]}}],
+        "responses": {
+          "200": {"description": "[[A Prometheus instant vector || Prometheus 即时向量]]", "content": {"application/json": {"schema": {"type": "object"}, "example": {"status": "success", "data": {"resultType": "vector", "result": []}}}}},
+          "400": {"description": "[[The metric is not in the list || 指标不在列表中]]"},
+          "404": {"description": "[[Turned off || 已关闭]]"},
+          "502": {"description": "[[Prometheus could not be read || 无法读取 Prometheus]]"}
+        }
+      }
+    },
+    "/bifurcate/applications": {
+      "servers": [{"url": "https://id.example.org", "description": "[[Your address, bifurcate_applications_endpoint || 你的地址，即 bifurcate_applications_endpoint]]"}],
+      "get": {
+        "operationId": "listApplications", "tags": ["provider"], "x-scalar-stability": "experimental",
+        "summary": "[[Applications this person may see || 当前账号可见的应用]]",
+        "description": "[[Announce the address in the OpenID configuration. It must use HTTPS, allow requests from the site (CORS) and not redirect. || 在 OpenID 配置里声明地址。必须使用 HTTPS，允许本站跨域访问（CORS），且不能重定向。]]",
+        "security": [{"accessToken": []}],
+        "responses": {"200": {"description": "[[The list || 应用列表]]", "content": {"application/json": {
+          "schema": {"type": "object", "required": ["applications"], "properties": {"applications": {"type": "array", "items": {"$ref": "#/components/schemas/Application"}}}},
+          "example": {"applications": [{"id": "notes-production", "name": "Notes", "url": "https://notes.example.org", "manage_url": "https://id.example.org/apps/notes-production"}]}}}}}
+      }
+    },
+    "/bifurcate/usage": {
+      "servers": [{"url": "https://id.example.org", "description": "[[Your address, bifurcate_usage_endpoint || 你的地址，即 bifurcate_usage_endpoint]]"}],
+      "get": {
+        "operationId": "listUsage", "tags": ["provider"], "x-scalar-stability": "experimental",
+        "summary": "[[Usage of those applications || 这些应用的用量]]",
+        "description": "[[The same event format the collector sends. || 与采集器发送的是同一种事件格式。]]",
+        "security": [{"accessToken": []}],
+        "responses": {"200": {"description": "[[Usage events || 用量事件]]", "content": {"application/json": {
+          "schema": {"type": "object", "required": ["events"], "properties": {"events": {"type": "array", "items": {"$ref": "#/components/schemas/UsageEvent"}}}},
+          "example": {"events": ["{{event}}"]}}}}}
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "collectorToken": {"type": "http", "scheme": "bearer", "description": "[[The token mounted into the collector || 挂载给采集器的令牌]]"},
+      "accessToken": {"type": "http", "scheme": "bearer", "description": "[[The person's access token from sign-in || 用户登录得到的访问令牌]]"}
+    },
+    "schemas": {
+      "UsageEvent": "{{schema}}",
+      "QuotaObservation": {
+        "type": "object", "required": ["event_id", "evidence", "resource", "meter", "unit", "capacity", "used", "observed"],
+        "properties": {
+          "event_id": {"type": "string", "description": "[[`resource-quota:` and the evidence digest || `resource-quota:` 加证据摘要]]"},
+          "evidence": {"type": "string", "description": "[[SHA-256 of the other fields || 其余字段的 SHA-256]]"},
+          "resource": {"type": "string", "examples": ["k8s://example/namespaces/notes-production/resourcequotas/default"]},
+          "meter": {"type": "string", "examples": ["requests.cpu"]},
+          "unit": {"enum": ["core", "byte", "count"]},
+          "capacity": {"type": "string", "description": "[[Decimal number as text || 以文本表示的十进制数]]", "examples": ["8"]},
+          "used": {"type": "string", "description": "[[Decimal number as text || 以文本表示的十进制数]]", "examples": ["2"]},
+          "observed": {"type": "string", "format": "date-time"},
+          "tenant": {"type": "string", "description": "[[Only if the namespace is mapped to a tenant || 仅当命名空间已对应到租户]]"}
+        }
+      },
+      "Application": {
+        "type": "object", "required": ["id"],
+        "properties": {
+          "id": {"type": "string", "description": "[[Equals `resourceRef` in usage events || 等于用量事件里的 `resourceRef`]]"},
+          "name": {"type": "string"},
+          "url": {"type": "string", "format": "uri", "description": "[[Shown only if HTTPS || 仅 HTTPS 时显示]]"},
+          "manage_url": {"type": "string", "format": "uri", "description": "[[Shown only if HTTPS || 仅 HTTPS 时显示]]"}
+        }
+      },
+      "Status": {"type": "object", "required": ["status"], "properties": {"status": {"type": "string"}}}
+    }
+  }
+}

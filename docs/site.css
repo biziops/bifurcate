@@ -52,18 +52,18 @@ small,.note{font-size:12px;color:var(--muted)}
 .hero-views a:hover{background:var(--surface-2);color:var(--ink);text-decoration:none}
 .hero-views a[aria-current]{background:var(--ink);color:var(--bg);font-weight:500}
 main.glass{padding:24px;margin-bottom:48px}
-main h2{margin:32px 0 12px}
+main h2:where(:not(#reference *)){margin:32px 0 12px}
 main>h2:first-child,.panel>h2{margin-top:0}
 .panel>p{max-width:76ch;color:var(--muted)}
 .panel>*+*{margin-top:12px}
 
 /* Controls and tags */
-.button,button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;border:1px solid var(--glass-edge);border-radius:9px;
+.button,button:where(:not(#reference *)){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;border:1px solid var(--glass-edge);border-radius:9px;
   background:var(--sheen),var(--fill);box-shadow:var(--hi),var(--drop);color:var(--ink);font:inherit;white-space:nowrap;cursor:pointer}
-.button:hover,button:hover:not(:disabled){background:var(--sheen),var(--fill-hover);text-decoration:none}
+.button:hover,button:where(:not(#reference *)):hover:not(:disabled){background:var(--sheen),var(--fill-hover);text-decoration:none}
 .button.primary,button.primary{border-color:var(--accent-fill);background:var(--accent-fill);color:#fff;font-weight:600;box-shadow:inset 1px 1px 1px rgb(255 255 255/.35),0 1px 3px rgb(10 127 190/.25)}
 .button.primary:hover,button.primary:hover:not(:disabled){background:var(--accent-fill-hover)}
-button:disabled{opacity:.55;cursor:progress}
+button:where(:not(#reference *)):disabled{opacity:.55;cursor:progress}
 .text-button{padding:6px 4px;white-space:nowrap}
 .pill,.chip,.method{display:inline-block;font-size:12px;font-weight:500;line-height:1.5;white-space:nowrap;border:1px solid transparent;box-shadow:var(--hi)}
 .pill{padding:1px 9px;border-radius:12px;background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
@@ -99,25 +99,34 @@ table.directory b{display:block;font-weight:600;overflow-wrap:anywhere}
 .stats dd.note{margin-top:2px;font-size:12px;font-weight:400}
 .stats a{color:inherit}
 
-/* Flow, as in Catalog's resource flow: the connectors show where events go, not how much. */
-.flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.6fr);align-items:center;gap:44px;padding:24px}
-.flow>div,.flow li{position:relative;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-.flow strong{display:block;margin:2px 0 6px;font-size:20px;font-weight:600}
-.flow p{color:var(--muted)}
-.flow .flow-source{border-color:transparent;background:color-mix(in srgb,var(--accent) 11%,var(--surface))}
-.flow-source strong{color:var(--accent)}
-.flow-branches{display:grid;gap:10px;padding:0;list-style:none}
-.flow li{padding:12px 16px}
-.flow li>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px}
-.flow li b{font-weight:600}
-.flow li small{display:block;margin-top:4px}
-.flow>div::after,.flow li::before,.flow li::after{content:"";position:absolute;background:var(--accent)}
-.flow>div::after{top:50%;left:calc(100% + 1px);width:44px;height:2px}
-.flow .flow-hub::after{width:22px}
-.flow li::before{top:50%;right:calc(100% + 1px);width:21px;height:2px}
-.flow li::after{top:-7px;bottom:-7px;right:calc(100% + 21px);width:2px}
-.flow li:first-child::after{top:50%}
-.flow li:last-child::after{bottom:calc(50% - 2px)}
+/* From usage to payment, drawn by site/build.py */
+.steps-figure{margin:0}
+.steps{display:block;width:100%;height:auto;font-family:var(--sans)}
+.steps.upright{display:none;max-width:360px;margin-inline:auto}
+.steps rect{fill:var(--surface);stroke:var(--line-strong)}
+.steps .own rect{fill:color-mix(in srgb,var(--accent) 11%,var(--surface));stroke:var(--accent);stroke-width:2}
+.steps text{fill:var(--ink);font-size:14px}
+.steps .owner,.steps .how,.steps .what,.steps .label{fill:var(--muted)}
+.steps .owner,.steps .how,.steps .label{font-size:13px}
+.steps .own .owner{fill:var(--accent);font-weight:600}
+.steps .step{font-size:20px;font-weight:600}
+.steps .number{font-size:26px;font-weight:600}
+.steps .rule{stroke:var(--line)}
+.steps .arrow{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.steps-figure figcaption{margin-top:12px}
+.proof{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
+.proof h3{margin-bottom:12px}
+.line>div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.line dt{color:var(--muted)}
+.line dd{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.line .total{border:0;font-size:20px;font-weight:600}
+.table-card+.note,.stats+.table-card{margin-top:12px}
+
+/* The Scalar reference on /docs/api/ takes the colours of the site. */
+#reference{--scalar-font:var(--sans);--scalar-font-code:var(--mono)}
+#reference .scalar-app{--scalar-background-1:var(--surface);--scalar-background-2:var(--surface-2);--scalar-background-3:var(--line);--scalar-border-color:var(--line);
+  --scalar-color-1:var(--ink);--scalar-color-2:var(--muted);--scalar-color-3:var(--muted);--scalar-color-accent:var(--accent);--scalar-color-green:var(--ok);--scalar-color-orange:var(--warn);--scalar-color-blue:var(--accent);
+  min-height:0;border:1px solid var(--glass-edge);border-radius:14px;overflow:clip}
 
 .source{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px}
 .source nav{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
@@ -126,7 +135,7 @@ table.directory b{display:block;font-weight:600;overflow-wrap:anywhere}
 .bars i{flex:1;border-radius:2px;background:var(--accent)}
 .bars .none{background:var(--line-strong)}
 
-pre{margin:0;padding:14px 16px;border:1px solid var(--glass-edge);border-radius:10px;background:var(--fill);box-shadow:var(--hi);line-height:1.7;overflow:auto}
+pre:where(:not(#reference *)){margin:0;padding:14px 16px;border:1px solid var(--glass-edge);border-radius:10px;background:var(--fill);box-shadow:var(--hi);line-height:1.7;overflow:auto}
 .code{position:relative}
 .code pre{padding-right:84px}
 .code button{position:absolute;top:8px;right:8px;min-height:28px;padding:2px 10px;font-size:12px;background:var(--surface)}
@@ -139,12 +148,9 @@ pre{margin:0;padding:14px 16px;border:1px solid var(--glass-edge);border-radius:
 .prose :not(pre)>code{padding:1px 5px;border-radius:5px;background:var(--surface-2)}
 main>.note{margin-top:28px}
 
+@media(max-width:1000px){.steps.across{display:none}.steps.upright{display:block}}
 @media(max-width:860px){
-  .flow{grid-template-columns:minmax(0,1fr);gap:22px;padding:16px}
-  .flow>div::after,.flow .flow-hub::after{top:100%;left:24px;width:2px;height:22px}
-  .flow-branches{margin-left:46px}
-  .flow li:first-child::after{top:-22px}
-  .flow li::after{right:calc(100% + 22px)}
+  .proof{grid-template-columns:minmax(0,1fr)}
   .stats{grid-template-columns:1fr 1fr}
   .stats>div:nth-child(2){border-right:0}
   .stats>div:nth-child(-n+2){border-bottom:1px solid var(--line)}
@@ -163,5 +169,5 @@ main>.note{margin-top:28px}
   table.directory td:first-child{flex-basis:100%}
   table.fields td:last-child,table.api td:nth-child(2){flex-basis:100%}
 }
-@media(prefers-reduced-transparency:reduce),(forced-colors:active){.glass,.card,.stats,pre,.button,button,.chip,.pill.muted{background:var(--surface)}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.glass,.card,.stats,pre:where(:not(#reference *)),.button,button:where(:not(#reference *)),.chip,.pill.muted{background:var(--surface)}}
 @media print{body::after,re8ch-navigator,re8ch-footer,.code button{display:none}}

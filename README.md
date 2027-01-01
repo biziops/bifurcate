@@ -22,6 +22,9 @@ Python interface for services using existing Bifurcate subscriptions.
 [Provider protocol](docs/protocol/v0.md): sign in at [bifurc.org/app](https://bifurc.org/app/)
 with any OpenID Connect provider that follows it, and the usage event format.
 
+[API reference](https://bifurc.org/docs/api/): the HTTP interfaces as OpenAPI 3.1,
+kept in `site/openapi.json`.
+
 ### Optional Ledger runtime observations
 
 The default configuration does not start a Ledger worker. Enable this only

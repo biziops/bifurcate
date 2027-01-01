@@ -1,0 +1,695 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Bifurcate HTTP 接口",
+    "version": "0.6.0",
+    "description": "三方共用一种用量事件格式。**采集器**是本仓库里的程序；**计费服务**和**身份服务**由你提供，这里写的是 Bifurcate 会发什么、期望收到什么。标为 *experimental* 的接口属于草案 v0，或在版本之间可能变化。",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:9791",
+      "description": "采集器，仅限内网"
+    }
+  ],
+  "tags": [
+    {
+      "name": "billing",
+      "x-displayName": "你的计费服务",
+      "description": "由你实现。采集器会调用这些地址，地址写在采集器配置里。"
+    },
+    {
+      "name": "collector",
+      "x-displayName": "采集器",
+      "description": "由采集器在 9791 端口提供。接口没有身份验证，端口不要对外开放。"
+    },
+    {
+      "name": "provider",
+      "x-displayName": "你的身份服务",
+      "description": "可选。由 bifurc.org 登录页携带用户的访问令牌调用。"
+    }
+  ],
+  "paths": {
+    "/usage-events": {
+      "servers": [
+        {
+          "url": "https://billing.example.org",
+          "description": "你的地址，即 occupancySink.url"
+        }
+      ],
+      "post": {
+        "operationId": "receiveUsageEvents",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "接收用量事件",
+        "description": "路径由你决定。每个 `eventId` 只计一次，并在返回里列出请求中的每个事件。返回其他内容时，采集器会保留事件，用相同的 ID 重发。采集器 0.6.0 在这里投递 CPU 和内存占用，不带价格。",
+        "security": [
+          {
+            "collectorToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "events"
+                ],
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "$ref": "#/components/schemas/UsageEvent"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "events": [
+                  {
+                    "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+                    "tenantRef": "customer-a",
+                    "resourceRef": "notes-production",
+                    "serviceClass": "compute.workload.v1",
+                    "meter": "occupancy.tenant-namespace-cpu-request",
+                    "quantity": 120,
+                    "unit": "core-second",
+                    "periodStart": "2027-01-01T00:00:00Z",
+                    "periodEnd": "2027-01-01T00:01:00Z",
+                    "regionRef": "meter-source",
+                    "sourceOperationId": "birfucate:a96c6e3b512bf07b24f50c4ea8db1a0b",
+                    "observedAt": "2027-01-01T00:01:00Z",
+                    "schemaVersion": "usage.re8ch.com/v1",
+                    "dimensions": {
+                      "gauge": 2,
+                      "durationSeconds": 60,
+                      "resourceType": "namespace-cpu",
+                      "purpose": "workload-runtime"
+                    },
+                    "pricingApplied": false,
+                    "accountingPosted": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "所有事件都已记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "accepted"
+                  ],
+                  "properties": {
+                    "accepted": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "与请求中的事件 ID 完全一致"
+                    }
+                  }
+                },
+                "example": {
+                  "accepted": [
+                    "ue_a96c6e3b512bf07b24f50c4ea8db1a0b"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "未确认，相同的事件会重发。"
+          }
+        }
+      }
+    },
+    "/quota-observations": {
+      "servers": [
+        {
+          "url": "https://billing.example.org",
+          "description": "你的地址，即 resourceQuotaSink.url"
+        }
+      ],
+      "post": {
+        "operationId": "receiveQuotaObservation",
+        "tags": [
+          "billing"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "接收配额观测",
+        "description": "每个请求带一条 Kubernetes ResourceQuota 读数。这是容量观测，不是要计费的用量。",
+        "security": [
+          {
+            "collectorToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotaObservation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "已记录"
+          },
+          "default": {
+            "description": "未确认，会重发。"
+          }
+        }
+      }
+    },
+    "/metrics/health": {
+      "get": {
+        "operationId": "getHealthMetrics",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "stable",
+        "summary": "健康指标",
+        "description": "Prometheus 文本，不含租户明细。监控请抓取这个地址。",
+        "responses": {
+          "200": {
+            "description": "四个指标",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "bifurcate_collector_ready 1\nbifurcate_outbox_pending_events 0\nbifurcate_occupancy_pending_events 0\nbifurcate_resource_quota_pending_events 0\n"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "getLiveness",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "stable",
+        "summary": "进程是否在运行",
+        "responses": {
+          "200": {
+            "description": "运行中",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                },
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "getReadiness",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "stable",
+        "summary": "最近一次采集是否成功",
+        "responses": {
+          "200": {
+            "description": "就绪",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                },
+                "example": {
+                  "status": "ready"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "尚未成功采集，或最近一次失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                },
+                "example": {
+                  "status": "not-ready"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "getMetrics",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "明细指标",
+        "description": "含租户名称和金额。设置 `BIFURCATE_HEALTH_ONLY=1` 时返回 404。指标名称可能变化。",
+        "responses": {
+          "200": {
+            "description": "Prometheus 文本",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "已关闭"
+          }
+        }
+      }
+    },
+    "/api/v1/browser/query": {
+      "get": {
+        "operationId": "queryMetric",
+        "tags": [
+          "collector"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "读取一个指标的最新值",
+        "description": "默认关闭，需设置 `browserAPI.enabled`。返回内容含租户数据。",
+        "parameters": [
+          {
+            "name": "metric",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "birfucate_bifurcation_fanout",
+                "birfucate_bifurcation_intensity",
+                "birfucate_bifurcation_occurrences_total",
+                "birfucate_bifurcation_score_total",
+                "birfucate_metered_cost_total",
+                "birfucate_occupancy_current",
+                "birfucate_occupancy_units_total",
+                "birfucate_tenant_cost_total",
+                "birfucate_tenant_resource_count",
+                "birfucate_unallocated_cost_total",
+                "birfucate_usage_total"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prometheus 即时向量",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "status": "success",
+                  "data": {
+                    "resultType": "vector",
+                    "result": []
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "指标不在列表中"
+          },
+          "404": {
+            "description": "已关闭"
+          },
+          "502": {
+            "description": "无法读取 Prometheus"
+          }
+        }
+      }
+    },
+    "/bifurcate/applications": {
+      "servers": [
+        {
+          "url": "https://id.example.org",
+          "description": "你的地址，即 bifurcate_applications_endpoint"
+        }
+      ],
+      "get": {
+        "operationId": "listApplications",
+        "tags": [
+          "provider"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "当前账号可见的应用",
+        "description": "在 OpenID 配置里声明地址。必须使用 HTTPS，允许本站跨域访问（CORS），且不能重定向。",
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "应用列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "applications"
+                  ],
+                  "properties": {
+                    "applications": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Application"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "applications": [
+                    {
+                      "id": "notes-production",
+                      "name": "Notes",
+                      "url": "https://notes.example.org",
+                      "manage_url": "https://id.example.org/apps/notes-production"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bifurcate/usage": {
+      "servers": [
+        {
+          "url": "https://id.example.org",
+          "description": "你的地址，即 bifurcate_usage_endpoint"
+        }
+      ],
+      "get": {
+        "operationId": "listUsage",
+        "tags": [
+          "provider"
+        ],
+        "x-scalar-stability": "experimental",
+        "summary": "这些应用的用量",
+        "description": "与采集器发送的是同一种事件格式。",
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "用量事件",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "events"
+                  ],
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UsageEvent"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "events": [
+                    {
+                      "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+                      "tenantRef": "customer-a",
+                      "resourceRef": "notes-production",
+                      "serviceClass": "compute.workload.v1",
+                      "meter": "occupancy.tenant-namespace-cpu-request",
+                      "quantity": 120,
+                      "unit": "core-second",
+                      "periodStart": "2027-01-01T00:00:00Z",
+                      "periodEnd": "2027-01-01T00:01:00Z",
+                      "regionRef": "meter-source",
+                      "sourceOperationId": "birfucate:a96c6e3b512bf07b24f50c4ea8db1a0b",
+                      "observedAt": "2027-01-01T00:01:00Z",
+                      "schemaVersion": "usage.re8ch.com/v1",
+                      "dimensions": {
+                        "gauge": 2,
+                        "durationSeconds": 60,
+                        "resourceType": "namespace-cpu",
+                        "purpose": "workload-runtime"
+                      },
+                      "pricingApplied": false,
+                      "accountingPosted": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "collectorToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "挂载给采集器的令牌"
+      },
+      "accessToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "用户登录得到的访问令牌"
+      }
+    },
+    "schemas": {
+      "UsageEvent": {
+        "title": "Bifurcate usage event (draft v0)",
+        "description": "一段时间内测得的数量。",
+        "type": "object",
+        "required": [
+          "eventId",
+          "resourceRef",
+          "meter",
+          "quantity",
+          "unit",
+          "periodStart",
+          "periodEnd"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "type": "string",
+            "description": "采集器 0.6.0 发送 usage.re8ch.com/v1。"
+          },
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "同一 ID 内容必须相同，只计一次。"
+          },
+          "tenantRef": {
+            "type": "string",
+            "description": "使用者，按提供方自己的租户命名。"
+          },
+          "resourceRef": {
+            "type": "string",
+            "minLength": 1,
+            "description": "用量属于哪个资源，等于应用列表里的应用 id。"
+          },
+          "serviceClass": {
+            "type": "string",
+            "description": "服务类别，例如 compute.workload.v1。"
+          },
+          "regionRef": {
+            "type": "string",
+            "description": "测量所在的区域或来源。"
+          },
+          "meter": {
+            "type": "string",
+            "minLength": 1,
+            "description": "计量项。"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0,
+            "description": "测得的数量，不小于 0。"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "description": "数量的单位。"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date-time",
+            "description": "计量时段的开始时间。"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date-time",
+            "description": "计量时段的结束时间。"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "观测到该数量的时间。"
+          },
+          "sourceOperationId": {
+            "type": "string",
+            "description": "来源系统里产生该事件的操作。"
+          },
+          "dimensions": {
+            "type": "object",
+            "description": "更多细节，例如资源类型。"
+          },
+          "pricingApplied": {
+            "type": "boolean",
+            "description": "是否已经计价。"
+          },
+          "accountingPosted": {
+            "type": "boolean",
+            "description": "是否已经记账。"
+          },
+          "cost": {
+            "type": "number",
+            "description": "仅当 pricingApplied 为 true。这是应计金额，不是收款。"
+          },
+          "currency": {
+            "type": "string",
+            "description": "金额的币种。"
+          }
+        }
+      },
+      "QuotaObservation": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "evidence",
+          "resource",
+          "meter",
+          "unit",
+          "capacity",
+          "used",
+          "observed"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "description": "`resource-quota:` 加证据摘要"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "其余字段的 SHA-256"
+          },
+          "resource": {
+            "type": "string",
+            "examples": [
+              "k8s://example/namespaces/notes-production/resourcequotas/default"
+            ]
+          },
+          "meter": {
+            "type": "string",
+            "examples": [
+              "requests.cpu"
+            ]
+          },
+          "unit": {
+            "enum": [
+              "core",
+              "byte",
+              "count"
+            ]
+          },
+          "capacity": {
+            "type": "string",
+            "description": "以文本表示的十进制数",
+            "examples": [
+              "8"
+            ]
+          },
+          "used": {
+            "type": "string",
+            "description": "以文本表示的十进制数",
+            "examples": [
+              "2"
+            ]
+          },
+          "observed": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tenant": {
+            "type": "string",
+            "description": "仅当命名空间已对应到租户"
+          }
+        }
+      },
+      "Application": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "等于用量事件里的 `resourceRef`"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "仅 HTTPS 时显示"
+          },
+          "manage_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "仅 HTTPS 时显示"
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

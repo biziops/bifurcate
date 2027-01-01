@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bifurcate | Prometheus usage metering</title>
-<meta name="description" content="Collect usage and Kubernetes quota observations from Prometheus. Queue events in SQLite and deliver them to your configured billing API.">
+<title>Bifurcate | From resource usage to a bill</title>
+<meta name="description" content="Bifurcate measures what each customer used and sends usage records to your billing service, which prices them. Your own payment provider collects the money.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://bifurc.org/">
 <link rel="alternate" hreflang="en" href="https://bifurc.org/">
 <link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/">
 <link rel="alternate" hreflang="x-default" href="https://bifurc.org/">
-<meta property="og:title" content="Bifurcate | Prometheus usage metering">
-<meta property="og:description" content="Collect usage and Kubernetes quota observations from Prometheus. Queue events in SQLite and deliver them to your configured billing API.">
+<meta property="og:title" content="Bifurcate | From resource usage to a bill">
+<meta property="og:description" content="Bifurcate measures what each customer used and sends usage records to your billing service, which prices them. Your own payment provider collects the money.">
 <meta property="og:url" content="https://bifurc.org/">
 <meta property="og:type" content="website">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["SoftwareApplication", "SoftwareSourceCode"], "name": "Bifurcate Collector", "url": "https://bifurc.org/", "description": "Collect usage and Kubernetes quota observations from Prometheus. Queue events in SQLite and deliver them to your configured billing API.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Python 3.11+", "downloadUrl": "https://github.com/biziops/bifurcate/releases", "codeRepository": "https://github.com/biziops/bifurcate"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["SoftwareApplication", "SoftwareSourceCode"], "name": "Bifurcate Collector", "url": "https://bifurc.org/", "description": "Bifurcate measures what each customer used and sends usage records to your billing service, which prices them. Your own payment provider collects the money.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Python 3.11+", "downloadUrl": "https://github.com/biziops/bifurcate/releases", "codeRepository": "https://github.com/biziops/bifurcate"}</script>
 <link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
 <script src="/boot.js?v=a6ad2aecc4"></script>
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
 <link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
-<link rel="stylesheet" href="/site.css?v=09a3308d69">
+<link rel="stylesheet" href="/site.css?v=abaed09e86">
 <script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
 <script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
 <script defer src="/site.js?v=1bdd8e6244"></script>
@@ -27,39 +27,64 @@
 <script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
 </head>
 <body>
-<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/" max-width="1160px" glass-opacity="0.4" locale="en" account-href="https://bifurc.org/app/?lang=en" account-label="Sign in" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/&quot;}]" links="[{&quot;label&quot;: &quot;Overview&quot;, &quot;href&quot;: &quot;/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;Install&quot;, &quot;href&quot;: &quot;/install/&quot;}, {&quot;label&quot;: &quot;Protocol&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/" max-width="1160px" glass-opacity="0.4" locale="en" account-href="https://bifurc.org/app/?lang=en" account-label="Sign in" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/&quot;}]" links="[{&quot;label&quot;: &quot;Overview&quot;, &quot;href&quot;: &quot;/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;Install&quot;, &quot;href&quot;: &quot;/install/&quot;}, {&quot;label&quot;: &quot;Protocol&quot;, &quot;href&quot;: &quot;/protocol/&quot;}, {&quot;label&quot;: &quot;API&quot;, &quot;href&quot;: &quot;/docs/api/&quot;}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
 <section class="hero wrap glass">
 <div class="hero-text">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/">Bifurcate</a><i>/</i><span aria-current="page">Overview</span></nav>
-<h1>Meter usage. Keep the evidence.</h1>
-<p>Collect usage and Kubernetes quota observations from Prometheus. Queue events in SQLite and deliver them to your configured billing API.</p>
+<h1>From resource usage to a bill you can check</h1>
+<p>Bifurcate measures what each customer used and sends usage records to your billing service, which prices them. Your own payment provider collects the money.</p>
 </div>
 <div class="hero-tools">
 <a class="button primary" href="/install/">Install collector</a>
+<a class="button" href="/docs/api/">API reference</a>
 <a class="button" href="https://github.com/biziops/bifurcate">GitHub ↗</a>
 <a class="text-button" href="https://re8ch.com/inquire?site=bifurc.org&amp;page=/">Contact sales</a>
 </div>
 </section>
 <main class="wrap glass">
+
+<h2>How an hour of usage becomes a bill</h2>
+<figure class="steps-figure"><svg class="steps across" viewBox="0 0 1113 216" role="img" aria-labelledby="steps-across"><title id="steps-across">From usage to payment: your platform is used, Bifurcate meters, your billing service bills, your payment provider collects.</title><g><rect x="2" y="2" width="212" height="212" rx="14"/><text x="20" y="30" class="owner">Your platform</text><text x="20" y="59" class="step">1 Usage</text><text x="20" y="86" class="what">A customer reserves</text><text x="20" y="106" class="what">CPU for an app.</text><path class="rule" d="M20 124H196"/><text x="20" y="164" class="number">2 cores</text><text x="20" y="190" class="how">held for 1 hour</text></g><path class="arrow" d="M222 108H293M286 102L293 108L286 114"/><text x="257" y="96" class="label" text-anchor="middle">metrics</text><g class="own"><rect x="301" y="2" width="212" height="212" rx="14"/><text x="319" y="30" class="owner">Bifurcate</text><text x="319" y="59" class="step">2 Metering</text><text x="319" y="86" class="what">One record a minute,</text><text x="319" y="106" class="what">kept until delivered.</text><path class="rule" d="M319 124H495"/><text x="319" y="164" class="number">7,200 core-s</text><text x="319" y="190" class="how">2 × 60 s × 60 records</text></g><path class="arrow" d="M521 108H592M585 102L592 108L585 114"/><text x="556" y="79" class="label" text-anchor="middle">usage</text><text x="556" y="96" class="label" text-anchor="middle">events</text><g><rect x="600" y="2" width="212" height="212" rx="14"/><text x="618" y="30" class="owner">Your billing service</text><text x="618" y="59" class="step">3 Bill</text><text x="618" y="86" class="what">Your price turns records</text><text x="618" y="106" class="what">into one bill line.</text><path class="rule" d="M618 124H794"/><text x="618" y="164" class="number">$0.40</text><text x="618" y="190" class="how">2 core-hours × $0.20</text></g><path class="arrow" d="M820 108H891M884 102L891 108L884 114"/><text x="855" y="79" class="label" text-anchor="middle">amount</text><text x="855" y="96" class="label" text-anchor="middle">due</text><g><rect x="899" y="2" width="212" height="212" rx="14"/><text x="917" y="30" class="owner">Your payment provider</text><text x="917" y="59" class="step">4 Payment</text><text x="917" y="86" class="what">The customer pays you,</text><text x="917" y="106" class="what">the way you choose.</text><path class="rule" d="M917 124H1093"/><text x="917" y="164" class="number">$0.40</text><text x="917" y="190" class="how">never passes Bifurcate</text></g></svg><svg class="steps upright" viewBox="0 0 304 1006" role="img" aria-labelledby="steps-upright"><title id="steps-upright">From usage to payment: your platform is used, Bifurcate meters, your billing service bills, your payment provider collects.</title><g><rect x="2" y="2" width="300" height="210" rx="14"/><text x="20" y="30" class="owner">Your platform</text><text x="20" y="59" class="step">1 Usage</text><text x="20" y="86" class="what">A customer reserves</text><text x="20" y="106" class="what">CPU for an app.</text><path class="rule" d="M20 124H284"/><text x="20" y="164" class="number">2 cores</text><text x="20" y="190" class="how">held for 1 hour</text></g><path class="arrow" d="M32 218V260M26 253L32 260L38 253"/><text x="50" y="244" class="label">metrics</text><g class="own"><rect x="2" y="266" width="300" height="210" rx="14"/><text x="20" y="294" class="owner">Bifurcate</text><text x="20" y="323" class="step">2 Metering</text><text x="20" y="350" class="what">One record a minute,</text><text x="20" y="370" class="what">kept until delivered.</text><path class="rule" d="M20 388H284"/><text x="20" y="428" class="number">7,200 core-s</text><text x="20" y="454" class="how">2 × 60 s × 60 records</text></g><path class="arrow" d="M32 482V524M26 517L32 524L38 517"/><text x="50" y="508" class="label">usage events</text><g><rect x="2" y="530" width="300" height="210" rx="14"/><text x="20" y="558" class="owner">Your billing service</text><text x="20" y="587" class="step">3 Bill</text><text x="20" y="614" class="what">Your price turns records</text><text x="20" y="634" class="what">into one bill line.</text><path class="rule" d="M20 652H284"/><text x="20" y="692" class="number">$0.40</text><text x="20" y="718" class="how">2 core-hours × $0.20</text></g><path class="arrow" d="M32 746V788M26 781L32 788L38 781"/><text x="50" y="772" class="label">amount due</text><g><rect x="2" y="794" width="300" height="210" rx="14"/><text x="20" y="822" class="owner">Your payment provider</text><text x="20" y="851" class="step">4 Payment</text><text x="20" y="878" class="what">The customer pays you,</text><text x="20" y="898" class="what">the way you choose.</text><path class="rule" d="M20 916H284"/><text x="20" y="956" class="number">$0.40</text><text x="20" y="982" class="how">never passes Bifurcate</text></g></svg><figcaption class="note">Example. The price of $0.20 per core-hour is made up; you set your own. 7,200 core-seconds are 2 core-hours.</figcaption></figure>
+
+<h2>Check the bill line</h2>
+<div class="proof">
+<div class="card">
+<h3>On the bill</h3>
+<dl class="line"><div><dt>Customer</dt><dd>customer-a</dd></div><div><dt>Resource</dt><dd>notes-production</dd></div><div><dt>Period (UTC)</dt><dd>2027-01-01 00:00–01:00</dd></div><div><dt>Quantity</dt><dd>2 core-hours</dd></div><div><dt>Unit price</dt><dd>$0.20</dd></div><div class="total"><dt>Amount due</dt><dd>$0.40</dd></div></dl>
+</div>
+<div class="card">
+<h3>One of the 60 records behind it</h3>
+<pre><code>{
+  "eventId": "ue_a96c6e3b512bf07b24f50c4ea8db1a0b",
+  "tenantRef": "customer-a",
+  "resourceRef": "notes-production",
+  "meter": "occupancy.tenant-namespace-cpu-request",
+  "quantity": 120,
+  "unit": "core-second",
+  "periodStart": "2027-01-01T00:00:00Z",
+  "periodEnd": "2027-01-01T00:01:00Z",
+  "pricingApplied": false
+}</code></pre>
+</div>
+</div>
+
+<h2>What both sides agree on</h2>
+<div class="card table-card"><table class="directory">
+<thead><tr><th>Rule</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td><b>Counted once</b></td><td>Every record has a fixed eventId. Receiving it twice must not bill twice.</td></tr>
+<tr><td><b>Sent until confirmed</b></td><td>Records wait on disk, also through a restart, until your billing service names them as accepted.</td></tr>
+<tr><td><b>Quantity without a price</b></td><td>The collector delivers what was measured. Price, invoice and payment stay on your side.</td></tr>
+</tbody></table></div>
+<p class="note"><a href="/protocol/#usage-events">Event fields in the protocol</a> · <a href="/docs/api/">The interface your billing service provides</a></p>
+
+<h2>What is in the project</h2>
 <dl class="stats">
 <div><dt>Latest release</dt><dd><a href="https://github.com/biziops/bifurcate/releases/tag/v0.6.0">v0.6.0</a></dd></div>
 <div><dt>License</dt><dd><a href="https://github.com/biziops/bifurcate/blob/main/LICENSE">Apache-2.0</a></dd></div>
 <div><dt>Runs on</dt><dd>Python 3.11+</dd></div>
-<div><dt>Scope</dt><dd>Metering and billing</dd><dd class="note">Never receives payments</dd></div>
+<div><dt>Scope</dt><dd>Metering and bill records</dd><dd class="note">Never receives payments</dd></div>
 </dl>
-
-<h2>How usage flows</h2>
-<div class="card flow">
-<div class="flow-source"><small>Source</small><strong>Prometheus</strong><p>Samples are read on a schedule. Measured quantities stay separate from pricing.</p></div>
-<div class="flow-hub"><small>Collector</small><strong>SQLite outbox</strong><p>Pending events survive a restart. A repeated event ID with different data raises a conflict.</p></div>
-<ul class="flow-branches">
-<li><div><b>Usage events</b><span class="chip https">HTTPS POST</span></div><small>To your billing API, which handles credits and settlement</small></li>
-<li><div><b>Quota observations</b><span class="chip https">HTTPS POST</span></div><small>Kubernetes quotas, delivered through a separate channel</small></li>
-<li><div><b>Health gauges</b><span class="chip">/metrics/health</span></div><small>For your own monitoring, without tenant details</small></li>
-</ul>
-</div>
-
-<h2>What is in the project</h2>
 <div class="card table-card"><table class="directory">
 <thead><tr><th>Part</th><th>Interface</th><th>Documentation</th><th>Status</th></tr></thead>
 <tbody>
@@ -69,6 +94,7 @@
 <tr><td><div class="svc"><i class="svc-icon" data-icon="key"></i><div><b>Sign in with your own provider</b><code>docs/app</code></div></div></td><td><span class="chip https">OpenID Connect</span></td><td><a href="/app/?lang=en">Open the sign-in page</a></td><td><span class="pill">Live</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="doc"></i><div><b>Provider protocol</b><code>docs/protocol/v0.md</code></div></div></td><td><span class="chip https">HTTPS</span></td><td><a href="/protocol/">Read the protocol</a></td><td><span class="pill warn">Draft v0</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="event"></i><div><b>Usage event format</b><code>usage-event.schema.json</code></div></div></td><td><span class="chip">JSON Schema</span></td><td><a href="/protocol/#usage-events">Fields and example</a></td><td><span class="pill warn">Draft v0</span></td></tr>
+<tr><td><div class="svc"><i class="svc-icon" data-icon="doc"></i><div><b>API reference</b><code>site/openapi.json</code></div></div></td><td><span class="chip">OpenAPI 3.1</span></td><td><a href="/docs/api/">Browse the interfaces</a></td><td><span class="pill warn">Partly draft</span></td></tr>
 <tr><td><div class="svc"><i class="svc-icon" data-icon="code"></i><div><b>Provider library</b><code>bifurcate_provider</code></div></div></td><td><span class="chip">Python</span></td><td><a href="https://github.com/biziops/bifurcate/blob/main/formal/README.md">Authorization and measurement ↗</a></td><td><span class="pill muted">Optional</span></td></tr>
 </tbody></table></div>
 

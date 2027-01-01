@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>接口文档 | Bifurcate</title>
+<meta name="description" content="采集器提供哪些接口，会向你的计费服务发送什么，身份服务可以提供什么。">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://bifurc.org/zh/docs/api/">
+<link rel="alternate" hreflang="en" href="https://bifurc.org/docs/api/">
+<link rel="alternate" hreflang="zh-CN" href="https://bifurc.org/zh/docs/api/">
+<link rel="alternate" hreflang="x-default" href="https://bifurc.org/docs/api/">
+<meta property="og:title" content="接口文档 | Bifurcate">
+<meta property="og:description" content="采集器提供哪些接口，会向你的计费服务发送什么，身份服务可以提供什么。">
+<meta property="og:url" content="https://bifurc.org/zh/docs/api/">
+<meta property="og:type" content="website">
+<link rel="icon" href="https://brand-assets.re8ch.com/PRODUCTS/bifurcate/SVG/icon-light.svg">
+<script src="/boot.js?v=a6ad2aecc4"></script>
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.css">
+<link rel="stylesheet" href="https://brand-assets.re8ch.com/dist/current/re8ch-footer.css">
+<link rel="stylesheet" href="/site.css?v=abaed09e86">
+<script defer src="https://brand-assets.re8ch.com/dist/navigator/20270101-708e927/re8ch-navigator.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/current/re8ch-footer.js"></script>
+<script defer src="/site.js?v=1bdd8e6244"></script>
+<script defer referrerpolicy="no-referrer" src="https://re8ch.com/cdn/analytics/v1.js"></script>
+<script defer src="https://brand-assets.re8ch.com/dist/contact/v1/card.js"></script>
+</head>
+<body>
+<re8ch-navigator link-layout="tabs" product="bifurcate" brand="Bifurcate" home-href="/zh/" max-width="1160px" glass-opacity="0.4" locale="zh-CN" account-href="https://bifurc.org/app/?lang=zh" account-label="登录" extra-actions="[]" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/docs/api/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/docs/api/&quot;}]" links="[{&quot;label&quot;: &quot;概览&quot;, &quot;href&quot;: &quot;/zh/&quot;}, {&quot;label&quot;: &quot;安装&quot;, &quot;href&quot;: &quot;/zh/install/&quot;}, {&quot;label&quot;: &quot;接入协议&quot;, &quot;href&quot;: &quot;/zh/protocol/&quot;}, {&quot;label&quot;: &quot;接口文档&quot;, &quot;href&quot;: &quot;/zh/docs/api/&quot;, &quot;current&quot;: true}, {&quot;label&quot;: &quot;GitHub&quot;, &quot;href&quot;: &quot;https://github.com/biziops/bifurcate&quot;}]"></re8ch-navigator>
+<section class="hero wrap glass">
+<div class="hero-text">
+<nav class="crumbs" aria-label="位置"><a href="https://github.com/biziops">BiziOps</a><i>/</i><a href="/zh/">Bifurcate</a><i>/</i><span aria-current="page">接口文档</span></nav>
+<h1>接口文档</h1>
+<p>采集器提供哪些接口，会向你的计费服务发送什么，身份服务可以提供什么。</p>
+</div>
+<div class="hero-tools">
+<a class="button primary" href="/zh/docs/api/openapi.json?v=bd354efed0">OpenAPI 3.1</a>
+<a class="button" href="/zh/protocol/">接入协议</a>
+</div>
+</section>
+<main class="wrap glass">
+<h2>全部接口</h2>
+<div class="card table-card"><table class="directory api"><thead><tr><th>请求</th><th>用途</th><th>由谁提供</th><th>状态</th></tr></thead><tbody><tr><td><span class="method">POST</span> <code>occupancySink.url</code></td><td>接收用量事件</td><td>你的计费服务</td><td><span class="pill warn">可能变化</span></td></tr><tr><td><span class="method">POST</span> <code>resourceQuotaSink.url</code></td><td>接收配额观测</td><td>你的计费服务</td><td><span class="pill warn">可能变化</span></td></tr><tr><td><span class="method get">GET</span> <code>/metrics/health</code></td><td>健康指标</td><td>采集器</td><td><span class="pill">稳定</span></td></tr><tr><td><span class="method get">GET</span> <code>/healthz</code></td><td>进程是否在运行</td><td>采集器</td><td><span class="pill">稳定</span></td></tr><tr><td><span class="method get">GET</span> <code>/readyz</code></td><td>最近一次采集是否成功</td><td>采集器</td><td><span class="pill">稳定</span></td></tr><tr><td><span class="method get">GET</span> <code>/metrics</code></td><td>明细指标</td><td>采集器</td><td><span class="pill warn">可能变化</span></td></tr><tr><td><span class="method get">GET</span> <code>/api/v1/browser/query</code></td><td>读取一个指标的最新值</td><td>采集器</td><td><span class="pill warn">可能变化</span></td></tr><tr><td><span class="method get">GET</span> <code>bifurcate_applications_endpoint</code></td><td>当前账号可见的应用</td><td>你的身份服务</td><td><span class="pill warn">可能变化</span></td></tr><tr><td><span class="method get">GET</span> <code>bifurcate_usage_endpoint</code></td><td>这些应用的用量</td><td>你的身份服务</td><td><span class="pill warn">可能变化</span></td></tr></tbody></table></div>
+<p class="note">“可能变化”指草案 v0 的接口，以及采集器中版本之间可能不同的接口。不带斜杠的名称是配置项，填的是你自己的地址。</p>
+<h2>详细说明</h2>
+<div id="reference" data-openapi="/zh/docs/api/openapi.json?v=bd354efed0"><p class="note" role="status">详细说明需要 JavaScript。无法加载时，请直接查看上面的 OpenAPI 文件。</p></div>
+</main>
+<script defer src="/docs/api/vendor/scalar-1.87.0.js"></script>
+<script defer src="/docs/api/reference.js?v=1dab835a7c"></script>
+<re8ch-footer brand-logo="https://brand-assets.re8ch.com/SVG/logo.svg" active-product="bifurcate" locale="zh-CN" language-mode="available" language-options="[{&quot;label&quot;: &quot;English&quot;, &quot;value&quot;: &quot;en&quot;, &quot;href&quot;: &quot;/docs/api/&quot;}, {&quot;label&quot;: &quot;简体中文&quot;, &quot;value&quot;: &quot;zh-CN&quot;, &quot;href&quot;: &quot;/zh/docs/api/&quot;}]"></re8ch-footer>
+</body>
+</html>
