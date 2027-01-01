@@ -2,7 +2,7 @@
 // There is no backend: the browser talks to the provider directly. Tokens stay in memory, so a
 // reload signs this page out. Only the chosen issuer and public client IDs are stored.
 import * as oauth from './vendor/oauth4webapi-3.8.9.js';
-import { texts } from './texts.js';
+import { texts } from './texts.js?v=e517bfa4f7';
 
 // Shown as buttons above the form. Every entry goes through the same checks as a typed issuer.
 const PRESETS = [{ name: 'BiziOps', issuer: 'https://bzops.net', client: 'bifurc-web' }];
